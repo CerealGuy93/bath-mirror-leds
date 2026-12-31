@@ -11,6 +11,7 @@ ESP32 firmware for an illuminated bathroom mirror with 120 LEDs, a small OLED me
 - Light, toothbrushing timer, countdown timers and an animated chill mode
 - Works standalone with two buttons, even without WiFi
 - Home Assistant integration via MQTT discovery
+- Timer view on the display with animation, remaining time and progress bar
 - Smooth fading, adjustable brightness and light color
 - Auto-off after inactivity, with a dimming warning
 - Brightness, light color and auto-off time survive a power outage
@@ -89,7 +90,7 @@ The menu is in German:
 | Chilly-Modus | Slowly moving green and orange gradient |
 | Timer 5min / 10min / 15min | Countdown timers |
 
-Timers fill the strip from red to green, blink when done and then return to light only.
+Timers fill the strip from red to green, blink when done and then return to light only. Meanwhile the display shows an animation (toothbrush or hourglass), the remaining time and a progress bar. Pressing a button opens the menu for 5 seconds; that first press does nothing else.
 
 ### Auto-off
 

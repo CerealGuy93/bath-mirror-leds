@@ -3,6 +3,7 @@
 
 #include <U8g2lib.h>
 #include <vector>
+#include "TimerScreen.h"
 
 #define SCREEN_WIDTH 128
 #define SCREEN_HEIGHT 64
@@ -13,11 +14,13 @@ class MenuEntry {
     void(*callback)();
     const char *id; // identifies the entity in Home Assistant, keep it stable
     const char *text;
+    TimerAnimation animation; // only used by timers
 
-    MenuEntry(const char *id, const char *text, void(*callback)()) {
+    MenuEntry(const char *id, const char *text, void(*callback)(), TimerAnimation animation = TimerAnimation::Hourglass) {
         this->id = id;
         this->text = text;
         this->callback = callback;
+        this->animation = animation;
     }
 };
 
@@ -46,6 +49,10 @@ class Renderer {
         }
         
         display->sendBuffer();	
+    }
+
+    void renderTimer(int index, int remaining, int total, unsigned int frame) {
+        TimerScreen::draw(display, entries[index].text, entries[index].animation, remaining, total, frame);
     }
 
     void setPower(bool on) {

@@ -19,6 +19,8 @@ class TimerCommand : public Command {
             return currentTick < ticksTotal ? ticksTotal - currentTick : 0;
         }
 
+        int TotalSeconds() override { return ticksTotal; }
+
     protected:
         void Update(int percent) override {
             if (blinkStep > 0 || percent > this->ticksTotal) {

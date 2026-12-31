@@ -43,6 +43,9 @@ class Command {
         virtual bool KeepsAwake() { return false; }
 
         virtual int RemainingSeconds() { return 0; }
+
+        // Greater than 0 for timers
+        virtual int TotalSeconds() { return 0; }
     protected:
         virtual void Update(int percent) {}
 

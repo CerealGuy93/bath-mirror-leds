@@ -20,12 +20,19 @@ uint32_t lightColor = CRGB::Orange; // used by "Nur Licht"
 
 const unsigned long WARNING_MS = 30 * 1000UL; // dimmed before switching off automatically
 const unsigned long FADE_MS = 800;            // from dark to full brightness
+const unsigned long MENU_MS = 5000;           // menu stays open during a timer
+const unsigned long FRAME_MS = 125;           // display animation
 const unsigned long SAVE_DELAY_MS = 5000;     // spares the flash while a slider is moved
 
 unsigned long lastActivity = 0;
 bool isOn = false;
 int activeEntry = 0;
 float fadeLevel = 0; // brightness that is currently shown
+bool isFading = false;
+
+bool timerShown = false; // the display shows the timer instead of the menu
+bool menuOpen = false;   // the menu was opened by a button during a timer
+unsigned long menuUsedAt = 0;
 
 Preferences preferences;
 bool settingsChanged = false;
@@ -47,7 +54,7 @@ void setIdleCommand() {
 
 std::vector<MenuEntry> entries {
   MenuEntry("nur_licht", "Nur Licht", [] { setIdleCommand(); }),
-  MenuEntry("zaehneputzen", "Zähneputzen", [] { switchTo(new TimerCommand(&setIdleCommand, 60 * 3, CRGB::Green, CRGB::Red)); }),
+  MenuEntry("zaehneputzen", "Zähneputzen", [] { switchTo(new TimerCommand(&setIdleCommand, 60 * 3, CRGB::Green, CRGB::Red)); }, TimerAnimation::Toothbrush),
   MenuEntry("chilly_modus", "Chilly-Modus", [] { switchTo(new ChilModeCommand()); }),
   MenuEntry("timer_5min", "Timer 5min", [] { switchTo(new TimerCommand(&setIdleCommand, 60 * 5, CRGB::Green, CRGB::Red)); }),
   MenuEntry("timer_10min", "Timer 10min", [] { switchTo(new TimerCommand(&setIdleCommand, 60 * 10, CRGB::Green, CRGB::Red)); }),
@@ -92,6 +99,8 @@ void updateFade() {
   else
     fadeLevel = max(fadeLevel - step, target);
 
+  isFading = fadeLevel != target;
+
   uint8_t level = fadeLevel;
   if (level != FastLED.getBrightness()) {
     FastLED.setBrightness(level);
@@ -103,6 +112,37 @@ void updateFade() {
     FastLED.clear();
     FastLED.show();
   }
+}
+
+// Shows the timer while one is running, otherwise the menu
+void updateDisplay() {
+  static unsigned long lastFrame = 0;
+  static unsigned int frame = 0;
+
+  if (!isOn) {
+    timerShown = false;
+    return;
+  }
+
+  if (menuOpen && millis() - menuUsedAt >= MENU_MS)
+    menuOpen = false;
+
+  int total = currentCommand->TotalSeconds();
+  if (total == 0 || menuOpen) {
+    if (timerShown) {
+      timerShown = false;
+      renderer.render();
+    }
+    return;
+  }
+
+  // Sending a frame takes ~25ms, so do not disturb the fading of the LEDs
+  if (timerShown && (isFading || millis() - lastFrame < FRAME_MS))
+    return;
+
+  timerShown = true;
+  lastFrame = millis();
+  renderer.renderTimer(activeEntry, currentCommand->RemainingSeconds(), total, frame++);
 }
 
 void setBrightness(uint8_t value) {
@@ -134,6 +174,7 @@ void turnOff() {
 
 void turnOn(int entryIndex = 0) {
   isOn = true;
+  menuOpen = false;
   activeEntry = entryIndex;
 
   renderer.setPower(true);
@@ -183,11 +224,22 @@ void handleAction(const Action &action) {
   if (wasWarning && isButtonAction(action.type) && action.type != ActionType::TogglePower)
     return;
 
+  // The menu is hidden during a timer, so the first press only opens it
+  if (action.type == ActionType::NextEntry || action.type == ActionType::SelectEntry) {
+    menuUsedAt = millis();
+
+    if (timerShown && !menuOpen) {
+      menuOpen = true;
+      return;
+    }
+  }
+
   switch (action.type) {
     case ActionType::NextEntry:
       renderer.nextEntry();
       break;
     case ActionType::SelectEntry:
+      menuOpen = false;
       activeEntry = renderer.getSelected();
       renderer.select();
       break;
@@ -290,6 +342,7 @@ void loop() {
   }
 
   updateFade();
+  updateDisplay();
   reportState();
   saveSettings();
 
