@@ -26,33 +26,7 @@ ESP32 firmware for an illuminated bathroom mirror with 120 LEDs, a small OLED me
 
 ### Wiring
 
-```mermaid
-flowchart LR
-    PSU["12 V power supply"]
-    DCDC["Step-down 12 V to 5 V *"]
-    ESP["ESP32 DevKit"]
-    LED["WS2815 strip<br/>120 LEDs"]
-    OLED["SSD1306 OLED"]
-    RED(["Red button"])
-    BLACK(["Black button"])
-    GND["Common ground"]
-
-    PSU -- "12 V" --> LED
-    PSU -- "12 V" --> DCDC
-    DCDC -- "5 V to VIN" --> ESP
-    ESP -- "GPIO 23: data (DI)" --> LED
-    ESP -- "GPIO 21: SDA" --> OLED
-    ESP -- "GPIO 22: SCL" --> OLED
-    ESP -- "3.3 V" --> OLED
-    ESP -- "GPIO 4" --- RED
-    ESP -- "GPIO 15" --- BLACK
-    RED --- GND
-    BLACK --- GND
-    OLED --- GND
-    LED --- GND
-    ESP --- GND
-    PSU --- GND
-```
+![Wiring diagram](docs/wiring.svg)
 
 | ESP32 pin | Connected to |
 |---|---|
@@ -139,6 +113,7 @@ See [`home-assistant/automations.example.yaml`](home-assistant/automations.examp
 
 ```text
 ├── Case/              FreeCAD model of the case
+├── docs/              Wiring diagram
 ├── home-assistant/    Example automations
 ├── include/           Display menu, action queue, Home Assistant integration
 ├── lib/Commands/      Light modes and timers
