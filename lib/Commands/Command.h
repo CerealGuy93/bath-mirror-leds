@@ -38,6 +38,9 @@ class Command {
         }
 
         virtual void OnInit() {}
+
+        // While true, the mirror does not switch off due to inactivity
+        virtual bool KeepsAwake() { return false; }
     protected:
         virtual void Update(int percent) {}
 

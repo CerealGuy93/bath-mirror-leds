@@ -10,14 +10,14 @@
 #include "Renderer.h"
 #include "config.h"
 
-// Exposes every menu entry as a button entity and the brightness as a slider
-// in Home Assistant (MQTT discovery).
+// Exposes every menu entry as a button entity and the mirror itself as a dimmable
+// light in Home Assistant (MQTT discovery).
 // Runs in its own task, because connecting to WiFi/MQTT blocks and must not
 // interfere with the hardware buttons or a running timer.
 class HomeAssistant {
     public:
         HomeAssistant(ActionQueue &actions, const std::vector<MenuEntry> &entries)
-            : mqtt(client, device, entries.size() + 1), brightness("helligkeit"), actions(actions), entries(entries) {
+            : mqtt(client, device, entries.size() + 1), light("licht", HALight::BrightnessFeature), actions(actions), entries(entries) {
             instance = this;
         }
 
@@ -38,20 +38,21 @@ class HomeAssistant {
                 buttons.push_back(button);
             }
 
-            brightness.setName("Helligkeit");
-            brightness.setIcon("mdi:brightness-6");
-            brightness.setUnitOfMeasurement("%");
-            brightness.setMin(1);
-            brightness.setMax(100);
-            brightness.setMode(HANumber::ModeSlider);
-            brightness.onCommand(onBrightnessCommand);
+            light.setName("Licht");
+            light.setIcon("mdi:mirror-rectangle");
+            light.onStateCommand(onStateCommand);
+            light.onBrightnessCommand(onBrightnessCommand);
 
             xTaskCreatePinnedToCore(runTask, "homeassistant", 8192, this, 1, NULL, 0);
         }
 
-        // Can be called from any task, the network task publishes the value.
-        void reportBrightness(uint8_t percent) {
-            brightnessPercent = percent;
+        // Can be called from any task, the network task publishes the values.
+        void reportPower(bool on) {
+            currentPower = on;
+        }
+
+        void reportBrightness(uint8_t value) {
+            currentBrightness = value;
         }
 
     private:
@@ -61,8 +62,9 @@ class HomeAssistant {
         WiFiClient client;
         HADevice device;
         HAMqtt mqtt;
-        HANumber brightness; // must be declared after mqtt
-        std::atomic<uint8_t> brightnessPercent{100};
+        HALight light; // must be declared after mqtt
+        std::atomic<bool> currentPower{false};
+        std::atomic<uint8_t> currentBrightness{255};
         ActionQueue &actions;
         const std::vector<MenuEntry> &entries;
         std::vector<HAButton*> buttons;
@@ -76,18 +78,27 @@ class HomeAssistant {
             }
         }
 
-        static void onBrightnessCommand(HANumeric number, HANumber *sender) {
-            if (number.isSet())
-                instance->actions.push(ActionType::SetBrightness, constrain(number.toFloat(), 1, 100));
+        static void onStateCommand(bool state, HALight *sender) {
+            instance->actions.push(state ? ActionType::TurnOn : ActionType::TurnOff);
         }
 
-        void syncBrightness() {
-            uint8_t percent = brightnessPercent;
+        static void onBrightnessCommand(uint8_t brightness, HALight *sender) {
+            instance->actions.push(ActionType::SetBrightness, max<uint8_t>(brightness, 1));
+        }
 
-            if (mqtt.isConnected())
-                brightness.setState(percent); // only publishes changes
-            else
-                brightness.setCurrentState(percent); // published on connect
+        void syncState() {
+            bool power = currentPower;
+            uint8_t brightness = currentBrightness;
+
+            if (mqtt.isConnected()) {
+                // only publishes changes
+                light.setState(power);
+                light.setBrightness(brightness);
+            } else {
+                // published on connect
+                light.setCurrentState(power);
+                light.setCurrentBrightness(brightness);
+            }
         }
 
         static void runTask(void *self) {
@@ -111,7 +122,7 @@ class HomeAssistant {
                     WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
                 }
 
-                syncBrightness();
+                syncState();
 
                 if (WiFi.status() == WL_CONNECTED)
                     mqtt.loop();

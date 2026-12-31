@@ -48,6 +48,10 @@ class Renderer {
         display->sendBuffer();	
     }
 
+    void setPower(bool on) {
+        this->display->setPowerSave(on ? 0 : 1);
+    }
+
     void nextEntry() {
         this->menuState++;
 

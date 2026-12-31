@@ -6,16 +6,22 @@
 // Buttons (esp_timer task) and Home Assistant (network task) only enqueue actions.
 // loop() is the single consumer, so LEDs and display are never touched concurrently.
 enum class ActionType : uint8_t {
+    // from the hardware buttons
     NextEntry,
     SelectEntry,
     CycleBrightness,
+    TogglePower,
+    Wake,
+    // from Home Assistant
+    TurnOn,
+    TurnOff,
     SetBrightness,
     RunEntry
 };
 
 struct Action {
     ActionType type;
-    uint8_t value; // RunEntry: entry index, SetBrightness: percent
+    uint8_t value; // RunEntry: entry index, SetBrightness: 1-255
 };
 
 class ActionQueue {

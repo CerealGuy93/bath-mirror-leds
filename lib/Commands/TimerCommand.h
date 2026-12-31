@@ -13,6 +13,8 @@ class TimerCommand : public Command {
             this->colorBackground = colorBackground;
         }
 
+        bool KeepsAwake() override { return true; }
+
     protected:
         void Update(int percent) override {
             if (percent == 0) {

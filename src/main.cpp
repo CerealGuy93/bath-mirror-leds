@@ -14,6 +14,10 @@
 const uint8_t brightnessLevels[] = { 32, 64, 128, 196, 255 };
 uint8_t currentBrightness = 196;
 
+const unsigned long AUTO_OFF_MS = 10 * 60 * 1000UL;
+unsigned long lastActivity = 0;
+bool isOn = false;
+
 Command* currentCommand = NULL;
 
 void setIdleCommand() {
@@ -58,7 +62,7 @@ void setBrightness(uint8_t value) {
   FastLED.show();
 
   Serial.printf("Brightness set to %d\n", value);
-  homeAssistant.reportBrightness((value * 100 + 127) / 255);
+  homeAssistant.reportBrightness(value);
 }
 
 // Next higher level, also when Home Assistant has set a value in between
@@ -73,8 +77,39 @@ void cycleBrightness() {
   setBrightness(brightnessLevels[0]);
 }
 
+void turnOff() {
+  isOn = false;
+  currentCommand = NULL; // also aborts a running timer
+
+  FastLED.clear();
+  FastLED.show();
+  renderer.setPower(false);
+
+  Serial.println("Off");
+  homeAssistant.reportPower(false);
+}
+
+void turnOn(int entryIndex = 0) {
+  isOn = true;
+
+  renderer.setPower(true);
+  renderer.selectEntry(entryIndex);
+
+  Serial.println("On");
+  homeAssistant.reportPower(true);
+}
+
 void onRedSinglePress(void *button_handle, void *usr_data) {
   actions.push(ActionType::SelectEntry);
+}
+
+void onRedLongPress(void *button_handle, void *usr_data) {
+  actions.push(ActionType::TogglePower);
+}
+
+// Gestures without a function of their own, they only switch the mirror on
+void onWakePress(void *button_handle, void *usr_data) {
+  actions.push(ActionType::Wake);
 }
 
 void onBlackSinglePress(void *button_handle, void *usr_data) {
@@ -85,7 +120,21 @@ void onBlackDoublePress(void *button_handle, void *usr_data) {
   actions.push(ActionType::CycleBrightness);
 }
 
+bool isButtonAction(ActionType type) {
+  return type == ActionType::NextEntry || type == ActionType::SelectEntry ||
+         type == ActionType::CycleBrightness || type == ActionType::TogglePower ||
+         type == ActionType::Wake;
+}
+
 void handleAction(const Action &action) {
+  lastActivity = millis();
+
+  // While off, any button press only switches the mirror on
+  if (!isOn && isButtonAction(action.type)) {
+    turnOn();
+    return;
+  }
+
   switch (action.type) {
     case ActionType::NextEntry:
       renderer.nextEntry();
@@ -96,11 +145,22 @@ void handleAction(const Action &action) {
     case ActionType::CycleBrightness:
       cycleBrightness();
       break;
+    case ActionType::TogglePower:
+    case ActionType::TurnOff:
+      turnOff();
+      break;
+    case ActionType::Wake:
+      break;
+    case ActionType::TurnOn:
+      // Home Assistant also sends this with every brightness change
+      if (!isOn)
+        turnOn();
+      break;
     case ActionType::SetBrightness:
-      setBrightness((action.value * 255 + 50) / 100);
+      setBrightness(action.value);
       break;
     case ActionType::RunEntry:
-      renderer.selectEntry(action.value);
+      turnOn(action.value);
       break;
   }
 }
@@ -112,26 +172,37 @@ void setup() {
 
   Button *redButton = new Button(GPIO_NUM_4, false);
   redButton->attachSingleClickEventCb(&onRedSinglePress, NULL);
+  redButton->attachDoubleClickEventCb(&onWakePress, NULL);
+  redButton->attachLongPressStartEventCb(&onRedLongPress, NULL);
 
   Button *blackButton = new Button(GPIO_NUM_15, false);
   blackButton->attachSingleClickEventCb(&onBlackSinglePress, NULL);
   blackButton->attachDoubleClickEventCb(&onBlackDoublePress, NULL);
+  blackButton->attachLongPressStartEventCb(&onWakePress, NULL);
   
   renderer.setup();
 
   FastLED.addLeds<WS2815, DATA_PIN, RGB>(leds, NUM_LEDS);
   setBrightness(currentBrightness);
+  turnOff(); // stay off after a power outage
 
   homeAssistant.setup();
 }
 
 void loop() {
-  if (!currentCommand)
-    setIdleCommand();
-  
   Action action;
   while (actions.pop(action))
     handleAction(action);
 
+  if (!isOn)
+    return;
+
+  // A running timer counts as activity, the countdown starts when it is done
+  if (currentCommand->KeepsAwake())
+    lastActivity = millis();
+
   currentCommand->Execute();
+
+  if (millis() - lastActivity >= AUTO_OFF_MS)
+    turnOff();
 }
