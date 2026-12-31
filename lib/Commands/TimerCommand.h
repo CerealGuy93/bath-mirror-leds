@@ -15,21 +15,18 @@ class TimerCommand : public Command {
 
         bool KeepsAwake() override { return true; }
 
+        int RemainingSeconds() override {
+            return currentTick < ticksTotal ? ticksTotal - currentTick : 0;
+        }
+
     protected:
         void Update(int percent) override {
-            if (percent == 0) {
-                FastLED.clear();
-                FastLED.show();
+            if (blinkStep > 0 || percent > this->ticksTotal) {
+                this->blink();
                 return;
             }
 
             auto ledsOn = NUM_LEDS / static_cast<float>(this->ticksTotal) * percent;
-            if (ledsOn > NUM_LEDS) {
-                this->blink(3);
-                this->Finish();
-                return;
-            }
-
             auto ledInt = (int) floor(ledsOn);
             Serial.printf("Turning on %d (%f) LEDS\n", ledInt, ledsOn);
 
@@ -49,22 +46,21 @@ class TimerCommand : public Command {
             FastLED.show();
         }
 
-        void blink(int count) {
-            for (int i = 0; i < count; i++) {
-                for (int i = 0; i < NUM_LEDS; i++)
-                {
-                    leds[i] = CRGB::Green;
-                }
-                FastLED.show();
-                delayMicroseconds(1000 * 500);
-                
-                for (int i = 0; i < NUM_LEDS; i++)
-                {
-                    leds[i] = CRGB::YellowGreen;
-                }
-                FastLED.show();
-                delayMicroseconds(1000 * 500);
+    private:
+        static const int BLINK_STEPS = 6;
+        int blinkStep = 0;
+
+        // One step per tick instead of waiting, so the buttons stay responsive
+        void blink() {
+            if (blinkStep == BLINK_STEPS) {
+                this->Finish();
+                return;
             }
+
+            this->tickMs = 500;
+            fill_solid(leds, NUM_LEDS, blinkStep % 2 == 0 ? CRGB::Green : CRGB::YellowGreen);
+            FastLED.show();
+            blinkStep++;
         }
 };
 

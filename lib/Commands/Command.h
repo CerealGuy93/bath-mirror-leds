@@ -14,14 +14,14 @@ class Command {
             this->tickMs = tickMs;
             this->ticksTotal = ticksTotal;
 
-            FastLED.clear();
-            FastLED.show();
-
+            this->lastCalled = millis() - tickMs; // first tick is due immediately
         }
 
+        virtual ~Command() {}
+
         void Execute() {
-            if (millis() - lastCalled > this->tickMs) {
-                lastCalled = millis();
+            if (millis() - lastCalled >= this->tickMs) {
+                lastCalled += this->tickMs; // not millis(), so timers do not drift
 
                 if (this->currentTick > this->ticksTotal)
                     this->currentTick = 0;
@@ -41,6 +41,8 @@ class Command {
 
         // While true, the mirror does not switch off due to inactivity
         virtual bool KeepsAwake() { return false; }
+
+        virtual int RemainingSeconds() { return 0; }
     protected:
         virtual void Update(int percent) {}
 
@@ -50,12 +52,12 @@ class Command {
         }
 
         int ticksTotal;
+        int currentTick;
+        unsigned long tickMs;
 
     private:
         void(*onFinish)();
-        unsigned int lastCalled;
-        int currentTick;
-        int tickMs;
+        unsigned long lastCalled;
 };
 
 #endif

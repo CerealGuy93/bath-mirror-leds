@@ -1,0 +1,34 @@
+# Beispiele zum Kopieren in Home Assistant (Automation anlegen > "In YAML bearbeiten").
+# Entitäts-IDs anpassen, vor allem den Bewegungsmelder.
+
+# Beim Einschalten nachts 10 %, tagsüber 77 % Helligkeit
+- alias: "Badspiegel: Helligkeit nach Uhrzeit"
+  triggers:
+    - trigger: state
+      entity_id: light.badspiegel_licht
+      from: "off"
+      to: "on"
+  actions:
+    - action: light.turn_on
+      target:
+        entity_id: light.badspiegel_licht
+      data:
+        brightness_pct: "{{ 10 if now().hour >= 22 or now().hour < 6 else 77 }}"
+
+# Bewegung schaltet ein und startet die Zeit bis zum automatischen Ausschalten neu.
+# Ein laufender Modus oder Timer wird dadurch nicht unterbrochen.
+- alias: "Badspiegel: Bewegung"
+  triggers:
+    - trigger: state
+      entity_id: binary_sensor.bad_bewegung
+      to: "on"
+    - trigger: time_pattern
+      minutes: "/1"
+  conditions:
+    - condition: state
+      entity_id: binary_sensor.bad_bewegung
+      state: "on"
+  actions:
+    - action: light.turn_on
+      target:
+        entity_id: light.badspiegel_licht

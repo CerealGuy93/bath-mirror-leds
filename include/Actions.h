@@ -16,12 +16,13 @@ enum class ActionType : uint8_t {
     TurnOn,
     TurnOff,
     SetBrightness,
+    SetAutoOff,
     RunEntry
 };
 
 struct Action {
     ActionType type;
-    uint8_t value; // RunEntry: entry index, SetBrightness: 1-255
+    uint8_t value; // RunEntry: entry index, SetBrightness: 1-255, SetAutoOff: minutes
 };
 
 class ActionQueue {

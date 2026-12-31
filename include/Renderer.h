@@ -61,6 +61,10 @@ class Renderer {
         this->render();
     }
 
+    int getSelected() const {
+        return this->menuState;
+    }
+
     void select() {
         auto target = entries[menuState];
         target.callback();

@@ -1,6 +1,8 @@
 #include <Arduino.h>
 #include <U8g2lib.h>
 #include <Wire.h>
+#include <Preferences.h>
+#include <memory>
 #include <vector>
 #include <Button.h>
 #include <Command.h>
@@ -13,56 +15,99 @@
 
 const uint8_t brightnessLevels[] = { 32, 64, 128, 196, 255 };
 uint8_t currentBrightness = 196;
+uint8_t autoOffMinutes = 10;
 
-const unsigned long AUTO_OFF_MS = 10 * 60 * 1000UL;
+const unsigned long WARNING_MS = 30 * 1000UL; // dimmed before switching off automatically
+const unsigned long FADE_MS = 800;            // from dark to full brightness
+const unsigned long SAVE_DELAY_MS = 5000;     // spares the flash while a slider is moved
+
 unsigned long lastActivity = 0;
 bool isOn = false;
+int activeEntry = 0;
+float fadeLevel = 0; // brightness that is currently shown
 
-Command* currentCommand = NULL;
+Preferences preferences;
+bool settingsChanged = false;
+unsigned long settingsChangedAt = 0;
 
-void setIdleCommand() {
-  currentCommand = new IdleCommand();
-  currentCommand->OnInit();
+std::unique_ptr<Command> currentCommand;
+std::unique_ptr<Command> nextCommand;
+
+// The switch itself happens in loop(), because a finishing command calls this
+// and must not be deleted while it is still running.
+void switchTo(Command *command) {
+  nextCommand.reset(command);
 }
 
-std::vector<MenuEntry> entries { 
-  MenuEntry("nur_licht", "Nur Licht", [] {
-    currentCommand = new IdleCommand();
-    currentCommand->OnInit();
-  }),
-  MenuEntry("zaehneputzen", "Zähneputzen", [] {
-    currentCommand = new TimerCommand(&setIdleCommand, 60 * 3, CRGB::Green, CRGB::Red);
-    currentCommand->OnInit();
-  }),
-  MenuEntry("chilly_modus", "Chilly-Modus", [] {
-    currentCommand = new ChilModeCommand();
-    currentCommand->OnInit();
-  }),
-  MenuEntry("timer_5min", "Timer 5min", [] {
-    currentCommand = new TimerCommand(&setIdleCommand, 60 * 5, CRGB::Green, CRGB::Red);
-    currentCommand->OnInit();
-  }),
-  MenuEntry("timer_10min", "Timer 10min", [] {
-    currentCommand = new TimerCommand(&setIdleCommand, 60 * 10, CRGB::Green, CRGB::Red);
-    currentCommand->OnInit();
-  }),
-  MenuEntry("timer_15min", "Timer 15min", [] {
-    currentCommand = new TimerCommand(&setIdleCommand, 60 * 15, CRGB::Green, CRGB::Red);
-    currentCommand->OnInit();
-  })
+void setIdleCommand() {
+  activeEntry = 0;
+  switchTo(new IdleCommand());
+}
+
+std::vector<MenuEntry> entries {
+  MenuEntry("nur_licht", "Nur Licht", [] { switchTo(new IdleCommand()); }),
+  MenuEntry("zaehneputzen", "Zähneputzen", [] { switchTo(new TimerCommand(&setIdleCommand, 60 * 3, CRGB::Green, CRGB::Red)); }),
+  MenuEntry("chilly_modus", "Chilly-Modus", [] { switchTo(new ChilModeCommand()); }),
+  MenuEntry("timer_5min", "Timer 5min", [] { switchTo(new TimerCommand(&setIdleCommand, 60 * 5, CRGB::Green, CRGB::Red)); }),
+  MenuEntry("timer_10min", "Timer 10min", [] { switchTo(new TimerCommand(&setIdleCommand, 60 * 10, CRGB::Green, CRGB::Red)); }),
+  MenuEntry("timer_15min", "Timer 15min", [] { switchTo(new TimerCommand(&setIdleCommand, 60 * 15, CRGB::Green, CRGB::Red)); })
 };
 Renderer renderer(new U8G2_SSD1306_128X64_NONAME_F_HW_I2C(U8G2_R0, U8X8_PIN_NONE), entries);
 
 ActionQueue actions;
 HomeAssistant homeAssistant(actions, entries);
 
+void markSettingsChanged() {
+  settingsChanged = true;
+  settingsChangedAt = millis();
+}
+
+void saveSettings() {
+  if (!settingsChanged || millis() - settingsChangedAt < SAVE_DELAY_MS)
+    return;
+
+  settingsChanged = false;
+  preferences.putUChar("brightness", currentBrightness);
+  preferences.putUChar("autoOff", autoOffMinutes);
+}
+
+bool isWarning() {
+  return isOn && millis() - lastActivity >= autoOffMinutes * 60000UL - WARNING_MS;
+}
+
+// Moves the shown brightness smoothly towards its target
+void updateFade() {
+  static unsigned long lastUpdate = 0;
+  auto step = 255.0f * (millis() - lastUpdate) / FADE_MS;
+  lastUpdate = millis();
+
+  float target = 0;
+  if (isOn)
+    target = isWarning() ? max(currentBrightness * 0.3f, 1.0f) : currentBrightness;
+
+  if (fadeLevel < target)
+    fadeLevel = min(fadeLevel + step, target);
+  else
+    fadeLevel = max(fadeLevel - step, target);
+
+  uint8_t level = fadeLevel;
+  if (level != FastLED.getBrightness()) {
+    FastLED.setBrightness(level);
+    FastLED.show();
+  }
+
+  if (!isOn && level == 0 && currentCommand) {
+    currentCommand.reset();
+    FastLED.clear();
+    FastLED.show();
+  }
+}
+
 void setBrightness(uint8_t value) {
   currentBrightness = value;
-  FastLED.setBrightness(value);
-  FastLED.show();
+  markSettingsChanged();
 
   Serial.printf("Brightness set to %d\n", value);
-  homeAssistant.reportBrightness(value);
 }
 
 // Next higher level, also when Home Assistant has set a value in between
@@ -78,25 +123,21 @@ void cycleBrightness() {
 }
 
 void turnOff() {
-  isOn = false;
-  currentCommand = NULL; // also aborts a running timer
-
-  FastLED.clear();
-  FastLED.show();
+  isOn = false; // updateFade() fades out and drops the command
+  nextCommand.reset();
   renderer.setPower(false);
 
   Serial.println("Off");
-  homeAssistant.reportPower(false);
 }
 
 void turnOn(int entryIndex = 0) {
   isOn = true;
+  activeEntry = entryIndex;
 
   renderer.setPower(true);
   renderer.selectEntry(entryIndex);
 
   Serial.println("On");
-  homeAssistant.reportPower(true);
 }
 
 void onRedSinglePress(void *button_handle, void *usr_data) {
@@ -127,6 +168,7 @@ bool isButtonAction(ActionType type) {
 }
 
 void handleAction(const Action &action) {
+  bool wasWarning = isWarning();
   lastActivity = millis();
 
   // While off, any button press only switches the mirror on
@@ -135,11 +177,16 @@ void handleAction(const Action &action) {
     return;
   }
 
+  // During the warning, a button press only extends the time (long red still switches off)
+  if (wasWarning && isButtonAction(action.type) && action.type != ActionType::TogglePower)
+    return;
+
   switch (action.type) {
     case ActionType::NextEntry:
       renderer.nextEntry();
       break;
     case ActionType::SelectEntry:
+      activeEntry = renderer.getSelected();
       renderer.select();
       break;
     case ActionType::CycleBrightness:
@@ -159,10 +206,22 @@ void handleAction(const Action &action) {
     case ActionType::SetBrightness:
       setBrightness(action.value);
       break;
+    case ActionType::SetAutoOff:
+      autoOffMinutes = action.value;
+      markSettingsChanged();
+      break;
     case ActionType::RunEntry:
       turnOn(action.value);
       break;
   }
+}
+
+void reportState() {
+  homeAssistant.reportPower(isOn);
+  homeAssistant.reportBrightness(currentBrightness);
+  homeAssistant.reportMode(isOn ? activeEntry : -1);
+  homeAssistant.reportRemaining(isOn && currentCommand ? currentCommand->RemainingSeconds() : 0);
+  homeAssistant.reportAutoOff(autoOffMinutes);
 }
 
 void setup() {
@@ -183,8 +242,16 @@ void setup() {
   renderer.setup();
 
   FastLED.addLeds<WS2815, DATA_PIN, RGB>(leds, NUM_LEDS);
-  setBrightness(currentBrightness);
-  turnOff(); // stay off after a power outage
+  FastLED.setDither(DISABLE_DITHER); // would flicker, as frames are only sent on changes
+  FastLED.setBrightness(0);
+  FastLED.clear();
+  FastLED.show();
+  renderer.setPower(false); // stay off after a power outage
+
+  preferences.begin("mirror");
+  currentBrightness = preferences.getUChar("brightness", currentBrightness);
+  autoOffMinutes = preferences.getUChar("autoOff", autoOffMinutes);
+  reportState();
 
   homeAssistant.setup();
 }
@@ -194,15 +261,25 @@ void loop() {
   while (actions.pop(action))
     handleAction(action);
 
-  if (!isOn)
-    return;
+  if (isOn) {
+    if (nextCommand) {
+      currentCommand = std::move(nextCommand);
+      currentCommand->OnInit();
+    }
 
-  // A running timer counts as activity, the countdown starts when it is done
-  if (currentCommand->KeepsAwake())
-    lastActivity = millis();
+    // A running timer counts as activity, the countdown starts when it is done
+    if (currentCommand->KeepsAwake())
+      lastActivity = millis();
 
-  currentCommand->Execute();
+    currentCommand->Execute();
 
-  if (millis() - lastActivity >= AUTO_OFF_MS)
-    turnOff();
+    if (millis() - lastActivity >= autoOffMinutes * 60000UL)
+      turnOff();
+  }
+
+  updateFade();
+  reportState();
+  saveSettings();
+
+  delay(5); // lets the CPU idle
 }
