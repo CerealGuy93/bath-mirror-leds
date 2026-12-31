@@ -17,12 +17,13 @@ enum class ActionType : uint8_t {
     TurnOff,
     SetBrightness,
     SetAutoOff,
+    SetColor,
     RunEntry
 };
 
 struct Action {
     ActionType type;
-    uint8_t value; // RunEntry: entry index, SetBrightness: 1-255, SetAutoOff: minutes
+    uint32_t value; // RunEntry: entry index, SetBrightness: 1-255, SetAutoOff: minutes, SetColor: 0xRRGGBB
 };
 
 class ActionQueue {
@@ -31,7 +32,7 @@ class ActionQueue {
             queue = xQueueCreate(10, sizeof(Action));
         }
 
-        void push(ActionType type, uint8_t value = 0) {
+        void push(ActionType type, uint32_t value = 0) {
             Action action = { type, value };
             xQueueSend(queue, &action, 0);
         }

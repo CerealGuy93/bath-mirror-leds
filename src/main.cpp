@@ -16,6 +16,7 @@
 const uint8_t brightnessLevels[] = { 32, 64, 128, 196, 255 };
 uint8_t currentBrightness = 196;
 uint8_t autoOffMinutes = 10;
+uint32_t lightColor = CRGB::Orange; // used by "Nur Licht"
 
 const unsigned long WARNING_MS = 30 * 1000UL; // dimmed before switching off automatically
 const unsigned long FADE_MS = 800;            // from dark to full brightness
@@ -41,11 +42,11 @@ void switchTo(Command *command) {
 
 void setIdleCommand() {
   activeEntry = 0;
-  switchTo(new IdleCommand());
+  switchTo(new IdleCommand(CRGB(lightColor)));
 }
 
 std::vector<MenuEntry> entries {
-  MenuEntry("nur_licht", "Nur Licht", [] { switchTo(new IdleCommand()); }),
+  MenuEntry("nur_licht", "Nur Licht", [] { setIdleCommand(); }),
   MenuEntry("zaehneputzen", "Zähneputzen", [] { switchTo(new TimerCommand(&setIdleCommand, 60 * 3, CRGB::Green, CRGB::Red)); }),
   MenuEntry("chilly_modus", "Chilly-Modus", [] { switchTo(new ChilModeCommand()); }),
   MenuEntry("timer_5min", "Timer 5min", [] { switchTo(new TimerCommand(&setIdleCommand, 60 * 5, CRGB::Green, CRGB::Red)); }),
@@ -69,6 +70,7 @@ void saveSettings() {
   settingsChanged = false;
   preferences.putUChar("brightness", currentBrightness);
   preferences.putUChar("autoOff", autoOffMinutes);
+  preferences.putUInt("color", lightColor);
 }
 
 bool isWarning() {
@@ -210,6 +212,14 @@ void handleAction(const Action &action) {
       autoOffMinutes = action.value;
       markSettingsChanged();
       break;
+    case ActionType::SetColor:
+      lightColor = action.value;
+      markSettingsChanged();
+
+      // Other modes keep running, the color is used the next time
+      if (isOn && activeEntry == 0)
+        setIdleCommand();
+      break;
     case ActionType::RunEntry:
       turnOn(action.value);
       break;
@@ -219,6 +229,7 @@ void handleAction(const Action &action) {
 void reportState() {
   homeAssistant.reportPower(isOn);
   homeAssistant.reportBrightness(currentBrightness);
+  homeAssistant.reportColor(lightColor);
   homeAssistant.reportMode(isOn ? activeEntry : -1);
   homeAssistant.reportRemaining(isOn && currentCommand ? currentCommand->RemainingSeconds() : 0);
   homeAssistant.reportAutoOff(autoOffMinutes);
@@ -251,6 +262,7 @@ void setup() {
   preferences.begin("mirror");
   currentBrightness = preferences.getUChar("brightness", currentBrightness);
   autoOffMinutes = preferences.getUChar("autoOff", autoOffMinutes);
+  lightColor = preferences.getUInt("color", lightColor);
   reportState();
 
   homeAssistant.setup();

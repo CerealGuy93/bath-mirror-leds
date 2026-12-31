@@ -17,7 +17,7 @@
 class HomeAssistant {
     public:
         HomeAssistant(ActionQueue &actions, const std::vector<MenuEntry> &entries)
-            : mqtt(client, device, entries.size() + 4), light("licht", HALight::BrightnessFeature),
+            : mqtt(client, device, entries.size() + 4), light("licht", HALight::BrightnessFeature | HALight::RGBFeature),
               mode("modus"), remaining("restzeit"), autoOff("auto_aus"), actions(actions), entries(entries) {
             instance = this;
         }
@@ -43,6 +43,7 @@ class HomeAssistant {
             light.setIcon("mdi:mirror-rectangle");
             light.onStateCommand(onStateCommand);
             light.onBrightnessCommand(onBrightnessCommand);
+            light.onRGBColorCommand(onColorCommand);
 
             mode.setName("Modus");
             mode.setIcon("mdi:format-list-bulleted");
@@ -69,6 +70,10 @@ class HomeAssistant {
 
         void reportBrightness(uint8_t value) {
             currentBrightness = value;
+        }
+
+        void reportColor(uint32_t rgb) {
+            currentColor = rgb;
         }
 
         // entryIndex -1 means off
@@ -99,6 +104,7 @@ class HomeAssistant {
         HANumber autoOff;
         std::atomic<bool> currentPower{false};
         std::atomic<uint8_t> currentBrightness{255};
+        std::atomic<uint32_t> currentColor{0};
         std::atomic<int> currentMode{-1};
         std::atomic<uint16_t> currentRemaining{0};
         std::atomic<uint8_t> currentAutoOff{10};
@@ -125,6 +131,13 @@ class HomeAssistant {
             instance->actions.push(ActionType::SetBrightness, max<uint8_t>(brightness, 1));
         }
 
+        static void onColorCommand(HALight::RGBColor color, HALight *sender) {
+            uint32_t rgb = (uint32_t)color.red << 16 | (uint32_t)color.green << 8 | color.blue;
+
+            if (rgb != 0) // black would look like a broken light
+                instance->actions.push(ActionType::SetColor, rgb);
+        }
+
         static void onAutoOffCommand(HANumeric number, HANumber *sender) {
             if (number.isSet())
                 instance->actions.push(ActionType::SetAutoOff, constrain(number.toFloat(), 1, 120));
@@ -133,6 +146,8 @@ class HomeAssistant {
         void syncState() {
             bool power = currentPower;
             uint8_t brightness = currentBrightness;
+            uint32_t rgb = currentColor;
+            HALight::RGBColor color(rgb >> 16, rgb >> 8, rgb);
             uint16_t seconds = currentRemaining;
             uint8_t minutes = currentAutoOff;
             int modeIndex = currentMode;
@@ -141,6 +156,7 @@ class HomeAssistant {
                 // only publishes changes
                 light.setState(power);
                 light.setBrightness(brightness);
+                light.setRGBColor(color);
                 remaining.setValue(seconds);
                 autoOff.setState(minutes);
 
@@ -151,6 +167,7 @@ class HomeAssistant {
                 // published on connect
                 light.setCurrentState(power);
                 light.setCurrentBrightness(brightness);
+                light.setCurrentRGBColor(color);
                 remaining.setCurrentValue(seconds);
                 autoOff.setCurrentState(minutes);
                 publishedMode = NOT_PUBLISHED;
