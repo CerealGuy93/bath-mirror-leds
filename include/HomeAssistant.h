@@ -1,0 +1,126 @@
+#ifndef HomeAssistant_H
+#define HomeAssistant_H
+
+#include <WiFi.h>
+#include <ArduinoHA.h>
+#include <esp_mac.h>
+#include <atomic>
+#include <vector>
+#include "Actions.h"
+#include "Renderer.h"
+#include "config.h"
+
+// Exposes every menu entry as a button entity and the brightness as a slider
+// in Home Assistant (MQTT discovery).
+// Runs in its own task, because connecting to WiFi/MQTT blocks and must not
+// interfere with the hardware buttons or a running timer.
+class HomeAssistant {
+    public:
+        HomeAssistant(ActionQueue &actions, const std::vector<MenuEntry> &entries)
+            : mqtt(client, device, entries.size() + 1), brightness("helligkeit"), actions(actions), entries(entries) {
+            instance = this;
+        }
+
+        void setup() {
+            uint8_t mac[6];
+            esp_read_mac(mac, ESP_MAC_WIFI_STA);
+
+            device.setUniqueId(mac, sizeof(mac));
+            device.enableExtendedUniqueIds();
+            device.setName("Badspiegel");
+            device.enableSharedAvailability();
+            device.enableLastWill();
+
+            for (auto &entry : entries) {
+                auto button = new HAButton(entry.id);
+                button->setName(entry.text);
+                button->onCommand(onButtonCommand);
+                buttons.push_back(button);
+            }
+
+            brightness.setName("Helligkeit");
+            brightness.setIcon("mdi:brightness-6");
+            brightness.setUnitOfMeasurement("%");
+            brightness.setMin(1);
+            brightness.setMax(100);
+            brightness.setMode(HANumber::ModeSlider);
+            brightness.onCommand(onBrightnessCommand);
+
+            xTaskCreatePinnedToCore(runTask, "homeassistant", 8192, this, 1, NULL, 0);
+        }
+
+        // Can be called from any task, the network task publishes the value.
+        void reportBrightness(uint8_t percent) {
+            brightnessPercent = percent;
+        }
+
+    private:
+        static const unsigned long WIFI_RETRY_MS = 30000;
+        static HomeAssistant *instance;
+
+        WiFiClient client;
+        HADevice device;
+        HAMqtt mqtt;
+        HANumber brightness; // must be declared after mqtt
+        std::atomic<uint8_t> brightnessPercent{100};
+        ActionQueue &actions;
+        const std::vector<MenuEntry> &entries;
+        std::vector<HAButton*> buttons;
+
+        static void onButtonCommand(HAButton *sender) {
+            for (size_t i = 0; i < instance->buttons.size(); i++) {
+                if (instance->buttons[i] == sender) {
+                    instance->actions.push(ActionType::RunEntry, i);
+                    return;
+                }
+            }
+        }
+
+        static void onBrightnessCommand(HANumeric number, HANumber *sender) {
+            if (number.isSet())
+                instance->actions.push(ActionType::SetBrightness, constrain(number.toFloat(), 1, 100));
+        }
+
+        void syncBrightness() {
+            uint8_t percent = brightnessPercent;
+
+            if (mqtt.isConnected())
+                brightness.setState(percent); // only publishes changes
+            else
+                brightness.setCurrentState(percent); // published on connect
+        }
+
+        static void runTask(void *self) {
+            static_cast<HomeAssistant*>(self)->run();
+        }
+
+        void run() {
+            WiFi.mode(WIFI_STA);
+            WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+            mqtt.begin(MQTT_HOST, MQTT_PORT, MQTT_USER, MQTT_PASSWORD);
+
+            auto lastWifiAttempt = millis();
+
+            for (;;) {
+                if (WiFi.status() == WL_CONNECTED) {
+                    lastWifiAttempt = millis();
+                } else if (millis() - lastWifiAttempt > WIFI_RETRY_MS) {
+                    // e.g. the router boots slower than the mirror after a power outage
+                    lastWifiAttempt = millis();
+                    WiFi.disconnect();
+                    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+                }
+
+                syncBrightness();
+
+                if (WiFi.status() == WL_CONNECTED)
+                    mqtt.loop();
+
+                vTaskDelay(pdMS_TO_TICKS(10));
+            }
+        }
+};
+
+HomeAssistant *HomeAssistant::instance = NULL;
+
+#endif

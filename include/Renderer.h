@@ -1,3 +1,6 @@
+#ifndef Renderer_H
+#define Renderer_H
+
 #include <U8g2lib.h>
 #include <vector>
 
@@ -8,9 +11,11 @@ class MenuEntry {
     public:
 
     void(*callback)();
+    const char *id; // identifies the entity in Home Assistant, keep it stable
     const char *text;
 
-    MenuEntry(const char *text, void(*callback)()) {
+    MenuEntry(const char *id, const char *text, void(*callback)()) {
+        this->id = id;
         this->text = text;
         this->callback = callback;
     }
@@ -57,6 +62,15 @@ class Renderer {
         target.callback();
     }
 
+    void selectEntry(int index) {
+        if (index < 0 || index >= this->currentMenuMax)
+            return;
+
+        this->menuState = index;
+        this->render();
+        this->select();
+    }
+
     private:
     U8G2 *display;
     std::vector<MenuEntry> entries;
@@ -84,3 +98,5 @@ class Renderer {
         }
     }
 };
+
+#endif

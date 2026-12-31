@@ -8,6 +8,7 @@ class Command {
         bool repeat = false;
 
         Command(void(*onFinish)(), bool repeat, int tickMs = 1000, int ticksTotal = 100) {
+            this->onFinish = onFinish;
             this->repeat = repeat;
             this->currentTick = 0;
             this->tickMs = tickMs;
@@ -39,9 +40,16 @@ class Command {
         virtual void OnInit() {}
     protected:
         virtual void Update(int percent) {}
+
+        void Finish() {
+            if (this->onFinish)
+                this->onFinish();
+        }
+
         int ticksTotal;
 
     private:
+        void(*onFinish)();
         unsigned int lastCalled;
         int currentTick;
         int tickMs;

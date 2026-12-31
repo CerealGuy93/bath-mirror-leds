@@ -24,6 +24,7 @@ class TimerCommand : public Command {
             auto ledsOn = NUM_LEDS / static_cast<float>(this->ticksTotal) * percent;
             if (ledsOn > NUM_LEDS) {
                 this->blink(3);
+                this->Finish();
                 return;
             }
 
