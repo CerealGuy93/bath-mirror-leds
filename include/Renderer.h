@@ -4,7 +4,9 @@
 #include <U8g2lib.h>
 #include <vector>
 #include "MenuScreen.h"
-#include "TimerScreen.h"
+#include "BrushScreen.h"
+#include "ClockScreen.h"
+#include "UpdateScreen.h"
 
 #define SCREEN_WIDTH 128
 #define SCREEN_HEIGHT 64
@@ -16,14 +18,12 @@ class MenuEntry {
     const char *id; // identifies the entity in Home Assistant, keep it stable
     const char *text;
     Icon icon;
-    int minutes; // only used by timers
 
-    MenuEntry(const char *id, const char *text, void(*callback)(), Icon icon, int minutes = 0) {
+    MenuEntry(const char *id, const char *text, void(*callback)(), Icon icon) {
         this->id = id;
         this->text = text;
         this->callback = callback;
         this->icon = icon;
-        this->minutes = minutes;
     }
 };
 
@@ -45,15 +45,19 @@ class Renderer {
     // active is the entry that is running, -1 if none
     void render(int active = -1, unsigned int frame = 0) {
         auto &item = entries[menuState];
-        MenuScreen::draw(display, item.text, item.icon, item.minutes, menuState == active, menuState, currentMenuMax, frame);
+        MenuScreen::draw(display, item.text, item.icon, menuState == active, menuState, currentMenuMax, frame);
     }
 
-    void renderTimer(int index, int remaining, int total, unsigned int frame) {
-        TimerScreen::draw(display, entries[index].text, entries[index].icon, remaining, total, frame);
+    void renderBrushing(int remaining, int total, unsigned int frame) {
+        BrushScreen::draw(display, remaining, total, frame);
+    }
+
+    void renderClock(int hour, int minute, bool showColon) {
+        ClockScreen::draw(display, hour, minute, showColon);
     }
 
     void renderUpdate(int percent) {
-        TimerScreen::drawUpdate(display, percent);
+        UpdateScreen::draw(display, percent);
     }
 
     void setPower(bool on) {

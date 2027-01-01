@@ -6,12 +6,18 @@
 
 ESP32 firmware for an illuminated bathroom mirror with 120 LEDs, a small OLED menu, two push buttons and Home Assistant integration.
 
+<p align="center">
+  <img src="docs/brushing.gif" width="408" alt="Time lapse of the toothbrushing guide on the display"><br>
+  <em>Toothbrushing guide for children, 3 minutes in time lapse</em>
+</p>
+
 ## Features
 
-- Light, toothbrushing timer, countdown timers and an animated chill mode
+- Light, toothbrushing guide and animated modes: chill, rainbow, underwater and starry sky
 - Works standalone with two buttons, even without WiFi
 - Home Assistant integration via MQTT discovery
-- Timer view on the display with animation, remaining time and progress bar
+- Brushing guide on the display that shows which teeth are next, with a celebration at the end
+- Clock on the display while only the light is on (time from the internet)
 - Smooth fading, adjustable brightness and light color
 - Firmware updates over WiFi, with automatic return to the previous version if the new one does not connect
 - LED strip is completely disconnected from power while the mirror is off
@@ -98,15 +104,19 @@ The menu is in German:
 | Entry | Description |
 |---|---|
 | Nur Licht | Light only, color adjustable in Home Assistant |
-| Zähneputzen | 3 minute toothbrushing timer |
+| Zähneputzen | 3 minute toothbrushing guide |
 | Chilly-Modus | Slowly moving green and orange gradient |
-| Timer 5min / 10min / 15min | Countdown timers |
+| Regenbogen | Rainbow traveling around the mirror |
+| Unterwasser | Blue and turquoise waves |
+| Sternenhimmel | Twinkling stars and shooting stars |
 
-Timers fill the strip from red to green, blink when done and then return to light only. Meanwhile the display shows an animation (toothbrush or hourglass), the remaining time and a progress bar. Pressing a button opens the menu; that first press does nothing else.
+While brushing, the display guides through the [KAI method](https://www.kindergesundheit-info.de/fileadmin/user_upload/kindergesundheit-info.de/Infografiken/Infografiken_als_PDF/Zaehneputzen-mit-Kai_BIOEG_kindergesundheit-info.pdf) in six steps of 30 seconds: chewing surfaces (lower, upper), outer surfaces (left, right as in a mirror) and inner surfaces (lower, upper). The strip fills from red to green and flashes blue when it is time for the next area. At the end there is a rainbow and a dancing tooth, then the mirror returns to light only. Pressing a button while brushing opens the menu; that first press does nothing else.
+
+In light only mode, the display shows the time. The time zone is Central Europe, define `TIMEZONE` in `src/config.h` to change it.
 
 ### Auto-off
 
-The mirror turns off after 10 minutes without interaction. It dims 30 seconds before; pressing a button then just extends the time, while a long press on red turns it off. Running timers are never interrupted. After a power outage the mirror stays off.
+The mirror turns off after 10 minutes without interaction. It dims 30 seconds before; pressing a button then just extends the time, while a long press on red turns it off. Brushing is never interrupted. After a power outage the mirror stays off.
 
 ## Home Assistant
 
@@ -117,7 +127,7 @@ The mirror shows up automatically as a device named **Badspiegel**:
 | Licht | Light | On/off, brightness and color of the `Nur Licht` mode |
 | One per menu entry | Button | Starts the entry, turns the mirror on if needed |
 | Modus | Sensor | Active menu entry, or `Aus` when off |
-| Restzeit | Sensor | Remaining timer time in seconds |
+| Restzeit | Sensor | Remaining brushing time in seconds |
 | Automatisch aus nach | Number | Auto-off time, 1 to 120 minutes |
 
 See [`home-assistant/automations.example.yaml`](home-assistant/automations.example.yaml) for example automations (brightness by time of day, motion sensor).
@@ -129,7 +139,7 @@ See [`home-assistant/automations.example.yaml`](home-assistant/automations.examp
 ├── docs/              Wiring diagram
 ├── home-assistant/    Example automations
 ├── include/           Display menu, action queue, Home Assistant integration
-├── lib/Commands/      Light modes and timers
+├── lib/Commands/      Light modes
 ├── src/main.cpp       Menu entries, power, fading and settings
 └── platformio.ini     Build configuration
 ```

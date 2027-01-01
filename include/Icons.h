@@ -7,7 +7,9 @@ enum class Icon {
     Light,
     Toothbrush,
     Sunglasses,
-    Hourglass
+    Rainbow,
+    Fish,
+    Night
 };
 
 // Animated pictures, so the modes can be recognized without reading
@@ -41,38 +43,6 @@ class Icons {
             for (int i = 0; i < 3; i++) {
                 int age = (frame + i * 4) % 12;
                 display->drawCircle(x + 5 + i * 6, top + 23 - age * 2 / 3, i == 1 ? 2 : 1);
-            }
-        }
-
-        // The sand level follows the progress, the grains keep falling
-        static void drawHourglass(U8G2 *display, int cx, int cy, float progress, unsigned int frame) {
-            const int height = 15;
-
-            display->drawBox(cx - 13, cy - height - 3, 27, 2);
-            display->drawBox(cx - 13, cy + height + 2, 27, 2);
-
-            int sandTop = (1 - progress) * (height - 2) + 0.5f;
-            int sandBottom = progress * (height - 2) + 0.5f;
-
-            for (int d = 0; d <= height; d++) {
-                int half = 1 + d * 10 / height;
-                display->drawPixel(cx - half, cy - d);
-                display->drawPixel(cx + half, cy - d);
-                display->drawPixel(cx - half, cy + d);
-                display->drawPixel(cx + half, cy + d);
-
-                if (d > 0 && d <= sandTop)
-                    display->drawHLine(cx - half + 1, cy - d, 2 * half - 1);
-                if (d > height - sandBottom)
-                    display->drawHLine(cx - half + 1, cy + d, 2 * half - 1);
-            }
-
-            if (progress >= 1)
-                return;
-
-            for (int d = 0; d <= height - sandBottom; d++) {
-                if ((d + 4 - frame % 4) % 4 < 2)
-                    display->drawPixel(cx, cy + d);
             }
         }
 
@@ -112,6 +82,69 @@ class Icons {
 
             drawNote(display, cx - 30, cy + 10 - frame % 16);
             drawNote(display, cx + 26, cy + 10 - (frame + 8) % 16);
+        }
+
+        // The bands light up one after another
+        static void drawRainbow(U8G2 *display, int cx, int cy, unsigned int frame) {
+            for (int band = 0; band < 4; band++) {
+                int radius = 14 + band * 5;
+                int width = (int) (frame / 2 % 4) == band ? 4 : 2;
+                for (int i = 0; i < width; i++) {
+                    display->drawCircle(cx, cy, radius + i, U8G2_DRAW_UPPER_LEFT | U8G2_DRAW_UPPER_RIGHT);
+                }
+            }
+
+            for (int side = -1; side <= 1; side += 2) {
+                display->drawDisc(cx + side * 22 - 7, cy, 4);
+                display->drawDisc(cx + side * 22, cy - 2, 6);
+                display->drawDisc(cx + side * 22 + 7, cy, 4);
+            }
+        }
+
+        // Swimming fish with rising air bubbles
+        static void drawFish(U8G2 *display, int cx, int cy, unsigned int frame) {
+            static const int8_t sway[] = { 0, 1, 2, 3, 3, 2, 1, 0, -1, -2, -3, -3, -2, -1 };
+            int x = cx + sway[frame / 2 % sizeof(sway)];
+            int tail = frame % 4 < 2 ? 2 : -2;
+
+            display->drawFilledEllipse(x, cy, 16, 10);
+            display->drawTriangle(x - 12, cy, x - 26, cy - 9 + tail, x - 26, cy + 9 + tail);
+            display->drawTriangle(x - 6, cy - 8, x + 5, cy - 9, x - 7, cy - 15);
+
+            display->setDrawColor(0);
+            display->drawDisc(x + 8, cy - 3, 2);
+            display->drawLine(x + 10, cy + 4, x + 15, cy + 3);
+            display->drawCircle(x, cy, 5, U8G2_DRAW_LOWER_LEFT | U8G2_DRAW_UPPER_LEFT);
+            display->setDrawColor(1);
+
+            for (int i = 0; i < 3; i++) {
+                int age = (frame + i * 8) % 24;
+                display->drawCircle(cx + 27 + i * 4 % 7, cy + 11 - age, 1 + age / 10);
+            }
+        }
+
+        // Crescent moon and twinkling stars
+        static void drawNight(U8G2 *display, int cx, int cy, unsigned int frame) {
+            display->drawDisc(cx, cy, 15);
+            display->setDrawColor(0);
+            display->drawDisc(cx + 8, cy - 4, 13);
+            display->setDrawColor(1);
+
+            static const int8_t stars[][2] = { {-34, -10}, {-27, 10}, {9, -5}, {27, -12}, {33, 9}, {-42, 4} };
+            int i = 0;
+            for (auto &star : stars)
+                drawStar(display, cx + star[0], cy + star[1], frame + 3 * i++);
+        }
+
+        // Grows and shrinks with the frames
+        static void drawStar(U8G2 *display, int x, int y, unsigned int frame) {
+            int step = frame % 16 / 2;
+            int size = step < 4 ? 1 + step : 8 - step;
+
+            display->drawHLine(x - size, y, 2 * size + 1);
+            display->drawVLine(x, y - size, 2 * size + 1);
+            if (size > 2)
+                display->drawBox(x - 1, y - 1, 3, 3);
         }
 
         static void drawCheckMark(U8G2 *display, int x, int y) {

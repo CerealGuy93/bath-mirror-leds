@@ -7,8 +7,8 @@
 // Full screen page of one menu entry: title, animated icon and a dot per entry
 class MenuScreen {
     public:
-        // minutes is only used by the hourglass, isActive marks the mode that is running
-        static void draw(U8G2 *display, const char *title, Icon icon, int minutes, bool isActive, int index, int count, unsigned int frame) {
+        // isActive marks the mode that is running
+        static void draw(U8G2 *display, const char *title, Icon icon, bool isActive, int index, int count, unsigned int frame) {
             display->clearBuffer();
 
             display->setFont(u8g2_font_helvB12_tf);
@@ -24,8 +24,14 @@ class MenuScreen {
                 case Icon::Sunglasses:
                     Icons::drawSunglasses(display, 64, 35, frame);
                     break;
-                case Icon::Hourglass:
-                    drawTimer(display, minutes, frame);
+                case Icon::Rainbow:
+                    Icons::drawRainbow(display, 64, 50, frame);
+                    break;
+                case Icon::Fish:
+                    Icons::drawFish(display, 64, 36, frame);
+                    break;
+                case Icon::Night:
+                    Icons::drawNight(display, 64, 37, frame);
                     break;
             }
 
@@ -41,17 +47,6 @@ class MenuScreen {
             }
 
             display->sendBuffer();
-        }
-
-    private:
-        // Longer timers have more sand, 15 minutes fill the hourglass
-        static void drawTimer(U8G2 *display, int minutes, unsigned int frame) {
-            Icons::drawHourglass(display, 42, 36, 1 - constrain(minutes / 15.0f, 0.0f, 1.0f), frame);
-
-            char text[8];
-            snprintf(text, sizeof(text), "%d", minutes);
-            display->setFont(u8g2_font_logisoso24_tn);
-            display->drawUTF8(80 - display->getUTF8Width(text) / 2, 48, text);
         }
 };
 

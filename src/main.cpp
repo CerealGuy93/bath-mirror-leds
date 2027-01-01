@@ -8,8 +8,12 @@
 #include <Command.h>
 #include <IdleCommand.h>
 #include <Renderer.h>
-#include <TimerCommand.h>
+#include <BrushCommand.h>
 #include <ChilModeCommand.h>
+#include <RainbowCommand.h>
+#include <OceanCommand.h>
+#include <StarsCommand.h>
+#include <Clock.h>
 #include <Actions.h>
 #include <OtaUpdate.h>
 #include <HomeAssistant.h>
@@ -23,6 +27,7 @@ const unsigned long WARNING_MS = 30 * 1000UL; // dimmed before switching off aut
 const unsigned long FADE_MS = 800;            // from dark to full brightness
 const unsigned long MENU_MS = 10000;          // then the display returns to the running mode
 const unsigned long FRAME_MS = 125;           // display animation
+const unsigned long CLOCK_FRAME_MS = 500;     // blinking colon
 const unsigned long RELAY_SETTLE_MS = 150;    // until the LED strip is powered and accepts data
 const unsigned long SAVE_DELAY_MS = 5000;     // spares the flash while a slider is moved
 
@@ -35,8 +40,9 @@ bool isFading = false;
 bool relayOn = false;
 unsigned long relaySwitchedAt = 0;
 
-bool timerShown = false; // the display shows the timer instead of the menu
-bool menuOpen = false;   // the menu is being used, it may show another mode than the running one
+enum class View { Menu, Brushing, Clock };
+View shownView = View::Menu;
+bool menuOpen = false; // the menu is being used, it may show another mode than the running one
 unsigned long menuUsedAt = 0;
 
 enum class UpdateState { None, Running, Failed };
@@ -64,11 +70,11 @@ void setIdleCommand() {
 
 std::vector<MenuEntry> entries {
   MenuEntry("nur_licht", "Nur Licht", [] { setIdleCommand(); }, Icon::Light),
-  MenuEntry("zaehneputzen", "Zähneputzen", [] { switchTo(new TimerCommand(&setIdleCommand, 60 * 3, CRGB::Green, CRGB::Red)); }, Icon::Toothbrush),
+  MenuEntry("zaehneputzen", "Zähneputzen", [] { switchTo(new BrushCommand(&setIdleCommand)); }, Icon::Toothbrush),
   MenuEntry("chilly_modus", "Chilly-Modus", [] { switchTo(new ChilModeCommand()); }, Icon::Sunglasses),
-  MenuEntry("timer_5min", "Timer 5min", [] { switchTo(new TimerCommand(&setIdleCommand, 60 * 5, CRGB::Green, CRGB::Red)); }, Icon::Hourglass, 5),
-  MenuEntry("timer_10min", "Timer 10min", [] { switchTo(new TimerCommand(&setIdleCommand, 60 * 10, CRGB::Green, CRGB::Red)); }, Icon::Hourglass, 10),
-  MenuEntry("timer_15min", "Timer 15min", [] { switchTo(new TimerCommand(&setIdleCommand, 60 * 15, CRGB::Green, CRGB::Red)); }, Icon::Hourglass, 15)
+  MenuEntry("regenbogen", "Regenbogen", [] { switchTo(new RainbowCommand()); }, Icon::Rainbow),
+  MenuEntry("unterwasser", "Unterwasser", [] { switchTo(new OceanCommand()); }, Icon::Fish),
+  MenuEntry("sternenhimmel", "Sternenhimmel", [] { switchTo(new StarsCommand()); }, Icon::Night)
 };
 Renderer renderer(new U8G2_SSD1306_128X64_NONAME_F_HW_I2C(U8G2_R0, U8X8_PIN_NONE), entries);
 
@@ -165,7 +171,7 @@ bool updateUpdateScreen() {
   return updateState == UpdateState::Failed;
 }
 
-// Shows the timer while one is running, otherwise the menu
+// Shows the menu page of the running mode, or the brushing guide or clock instead
 void updateDisplay() {
   static unsigned long lastFrame = 0;
   static unsigned int frame = 0;
@@ -175,7 +181,7 @@ void updateDisplay() {
     return;
 
   if (!isOn) {
-    timerShown = false;
+    shownView = View::Menu;
     return;
   }
 
@@ -188,23 +194,37 @@ void updateDisplay() {
   if (!menuOpen)
     renderer.showEntry(activeEntry);
 
-  int total = currentCommand->TotalSeconds();
-  bool showTimer = total > 0 && !menuOpen;
-  bool changed = showTimer != timerShown || (!showTimer && renderer.getSelected() != shownEntry);
+  int hour, minute;
+  View view = View::Menu;
+  if (!menuOpen) {
+    if (currentCommand->TotalSeconds() > 0)
+      view = View::Brushing;
+    else if (activeEntry == 0 && Clock::read(hour, minute))
+      view = View::Clock;
+  }
+
+  bool changed = view != shownView || (view == View::Menu && renderer.getSelected() != shownEntry);
 
   // Sending a frame takes ~25ms, so do not disturb the fading of the LEDs
-  if (!changed && (isFading || millis() - lastFrame < FRAME_MS))
+  if (!changed && (isFading || millis() - lastFrame < (view == View::Clock ? CLOCK_FRAME_MS : FRAME_MS)))
     return;
 
-  timerShown = showTimer;
+  shownView = view;
   shownEntry = renderer.getSelected();
   lastFrame = millis();
   frame++;
 
-  if (showTimer)
-    renderer.renderTimer(activeEntry, currentCommand->RemainingSeconds(), total, frame);
-  else
-    renderer.render(activeEntry, frame);
+  switch (view) {
+    case View::Brushing:
+      renderer.renderBrushing(currentCommand->RemainingSeconds(), currentCommand->TotalSeconds(), frame);
+      break;
+    case View::Clock:
+      renderer.renderClock(hour, minute, frame % 2 == 0);
+      break;
+    case View::Menu:
+      renderer.render(activeEntry, frame);
+      break;
+  }
 }
 
 void setBrightness(uint8_t value) {
@@ -292,11 +312,11 @@ void handleAction(const Action &action) {
   if (wasWarning && isButtonAction(action.type) && action.type != ActionType::TogglePower)
     return;
 
-  // The menu is hidden during a timer, so the first press only opens it
+  // The menu is hidden while brushing, so the first press only opens it
   if (action.type == ActionType::NextEntry || action.type == ActionType::SelectEntry) {
     menuUsedAt = millis();
 
-    if (timerShown && !menuOpen) {
+    if (shownView == View::Brushing && !menuOpen) {
       menuOpen = true;
       return;
     }

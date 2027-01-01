@@ -11,10 +11,14 @@
 #include "OtaUpdate.h"
 #include "config.h"
 
+#ifndef TIMEZONE // can be changed in config.h
+#define TIMEZONE "CET-1CEST,M3.5.0,M10.5.0/3"
+#endif
+
 // Exposes every menu entry as a button entity and the mirror itself as a dimmable
 // light in Home Assistant (MQTT discovery), plus sensors for mode and remaining time.
 // Runs in its own task, because connecting to WiFi/MQTT blocks and must not
-// interfere with the hardware buttons or a running timer.
+// interfere with the hardware buttons or a running mode.
 class HomeAssistant {
     public:
         HomeAssistant(ActionQueue &actions, const std::vector<MenuEntry> &entries, OtaUpdate &ota)
@@ -60,6 +64,8 @@ class HomeAssistant {
             autoOff.setMax(120);
             autoOff.setMode(HANumber::ModeBox);
             autoOff.onCommand(onAutoOffCommand);
+
+            mqtt.onConnected(removeOldEntities);
 
             xTaskCreatePinnedToCore(runTask, "homeassistant", 10240, this, 1, NULL, 0);
         }
@@ -115,6 +121,15 @@ class HomeAssistant {
         const std::vector<MenuEntry> &entries;
         OtaUpdate &ota;
         std::vector<HAButton*> buttons;
+
+        // Home Assistant remembers entities of earlier versions until an empty config is sent
+        static void removeOldEntities() {
+            for (auto id : { "timer_5min", "timer_10min", "timer_15min" }) {
+                char topic[128];
+                snprintf(topic, sizeof(topic), "%s/button/%s/%s/config", instance->mqtt.getDiscoveryPrefix(), instance->device.getUniqueId(), id);
+                instance->mqtt.publish(topic, "", true);
+            }
+        }
 
         static void onButtonCommand(HAButton *sender) {
             for (size_t i = 0; i < instance->buttons.size(); i++) {
@@ -183,6 +198,7 @@ class HomeAssistant {
         void run() {
             WiFi.mode(WIFI_STA);
             WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+            configTzTime(TIMEZONE, "pool.ntp.org", "time.nist.gov");
             mqtt.begin(MQTT_HOST, MQTT_PORT, MQTT_USER, MQTT_PASSWORD);
 
             auto lastWifiAttempt = millis();
