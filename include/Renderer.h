@@ -3,6 +3,7 @@
 
 #include <U8g2lib.h>
 #include <vector>
+#include "MenuScreen.h"
 #include "TimerScreen.h"
 
 #define SCREEN_WIDTH 128
@@ -14,13 +15,15 @@ class MenuEntry {
     void(*callback)();
     const char *id; // identifies the entity in Home Assistant, keep it stable
     const char *text;
-    TimerAnimation animation; // only used by timers
+    Icon icon;
+    int minutes; // only used by timers
 
-    MenuEntry(const char *id, const char *text, void(*callback)(), TimerAnimation animation = TimerAnimation::Hourglass) {
+    MenuEntry(const char *id, const char *text, void(*callback)(), Icon icon, int minutes = 0) {
         this->id = id;
         this->text = text;
         this->callback = callback;
-        this->animation = animation;
+        this->icon = icon;
+        this->minutes = minutes;
     }
 };
 
@@ -39,20 +42,14 @@ class Renderer {
         this->render();
     }
 
-   void render() {
-        display->clearBuffer();
-
-        for (auto i = 0; i < entries.size(); i++)
-        {
-            auto item = entries[i];
-            renderEntry(i, item.text, this->menuState == i);
-        }
-        
-        display->sendBuffer();	
+    // active is the entry that is running, -1 if none
+    void render(int active = -1, unsigned int frame = 0) {
+        auto &item = entries[menuState];
+        MenuScreen::draw(display, item.text, item.icon, item.minutes, menuState == active, menuState, currentMenuMax, frame);
     }
 
     void renderTimer(int index, int remaining, int total, unsigned int frame) {
-        TimerScreen::draw(display, entries[index].text, entries[index].animation, remaining, total, frame);
+        TimerScreen::draw(display, entries[index].text, entries[index].icon, remaining, total, frame);
     }
 
     void renderUpdate(int percent) {
@@ -68,8 +65,6 @@ class Renderer {
 
         if (this->menuState >= this->currentMenuMax)
             this->menuState = 0;
-
-        this->render();
     }
 
     int getSelected() const {
@@ -86,8 +81,13 @@ class Renderer {
             return;
 
         this->menuState = index;
-        this->render();
+        this->render(index);
         this->select();
+    }
+
+    // Only changes the shown page
+    void showEntry(int index) {
+        this->menuState = index;
     }
 
     private:
@@ -95,27 +95,6 @@ class Renderer {
     std::vector<MenuEntry> entries;
     int menuState = 0;
     int currentMenuMax = 0;
-
-
-    void renderEntry(int index, const char *text, bool isActive) {
-        auto y = 0;
-        if (index == 0) {
-            y = 10;
-        } else {
-            y = index * 10 + 10;
-        }
-
-        display->setFont(u8g2_font_6x10_mf);
-        display->drawUTF8(15, y, text);
-
-        display->setFont(u8g2_font_unifont_t_symbols);
-
-        if (isActive) {
-            display->drawGlyph(0, y + 1, 0x25cf);
-        } else {
-            display->drawGlyph(0, y + 1, 0x25cb);
-        }
-    }
 };
 
 #endif

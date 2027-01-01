@@ -91,6 +91,8 @@ While the mirror is off, any of these gestures, including the unassigned ones, t
 
 ### Menu
 
+Each mode has its own page with its name and an animated icon, so children can use it without reading. Black shows the next mode, red starts it. A check mark marks the running mode, and the display returns to it after 10 seconds without a button press.
+
 The menu is in German:
 
 | Entry | Description |
@@ -100,7 +102,7 @@ The menu is in German:
 | Chilly-Modus | Slowly moving green and orange gradient |
 | Timer 5min / 10min / 15min | Countdown timers |
 
-Timers fill the strip from red to green, blink when done and then return to light only. Meanwhile the display shows an animation (toothbrush or hourglass), the remaining time and a progress bar. Pressing a button opens the menu for 5 seconds; that first press does nothing else.
+Timers fill the strip from red to green, blink when done and then return to light only. Meanwhile the display shows an animation (toothbrush or hourglass), the remaining time and a progress bar. Pressing a button opens the menu; that first press does nothing else.
 
 ### Auto-off
 
@@ -132,7 +134,7 @@ See [`home-assistant/automations.example.yaml`](home-assistant/automations.examp
 └── platformio.ini     Build configuration
 ```
 
-To add a menu entry, extend `entries` in `src/main.cpp`. It also appears in Home Assistant automatically. The display fits six entries.
+To add a menu entry, extend `entries` in `src/main.cpp`. It also appears in Home Assistant automatically. Each entry needs an icon from `include/Icons.h`.
 
 ## Built With
 

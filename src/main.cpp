@@ -21,7 +21,7 @@ uint32_t lightColor = CRGB::Orange; // used by "Nur Licht"
 
 const unsigned long WARNING_MS = 30 * 1000UL; // dimmed before switching off automatically
 const unsigned long FADE_MS = 800;            // from dark to full brightness
-const unsigned long MENU_MS = 5000;           // menu stays open during a timer
+const unsigned long MENU_MS = 10000;          // then the display returns to the running mode
 const unsigned long FRAME_MS = 125;           // display animation
 const unsigned long RELAY_SETTLE_MS = 150;    // until the LED strip is powered and accepts data
 const unsigned long SAVE_DELAY_MS = 5000;     // spares the flash while a slider is moved
@@ -36,7 +36,7 @@ bool relayOn = false;
 unsigned long relaySwitchedAt = 0;
 
 bool timerShown = false; // the display shows the timer instead of the menu
-bool menuOpen = false;   // the menu was opened by a button during a timer
+bool menuOpen = false;   // the menu is being used, it may show another mode than the running one
 unsigned long menuUsedAt = 0;
 
 enum class UpdateState { None, Running, Failed };
@@ -63,12 +63,12 @@ void setIdleCommand() {
 }
 
 std::vector<MenuEntry> entries {
-  MenuEntry("nur_licht", "Nur Licht", [] { setIdleCommand(); }),
-  MenuEntry("zaehneputzen", "Zähneputzen", [] { switchTo(new TimerCommand(&setIdleCommand, 60 * 3, CRGB::Green, CRGB::Red)); }, TimerAnimation::Toothbrush),
-  MenuEntry("chilly_modus", "Chilly-Modus", [] { switchTo(new ChilModeCommand()); }),
-  MenuEntry("timer_5min", "Timer 5min", [] { switchTo(new TimerCommand(&setIdleCommand, 60 * 5, CRGB::Green, CRGB::Red)); }),
-  MenuEntry("timer_10min", "Timer 10min", [] { switchTo(new TimerCommand(&setIdleCommand, 60 * 10, CRGB::Green, CRGB::Red)); }),
-  MenuEntry("timer_15min", "Timer 15min", [] { switchTo(new TimerCommand(&setIdleCommand, 60 * 15, CRGB::Green, CRGB::Red)); })
+  MenuEntry("nur_licht", "Nur Licht", [] { setIdleCommand(); }, Icon::Light),
+  MenuEntry("zaehneputzen", "Zähneputzen", [] { switchTo(new TimerCommand(&setIdleCommand, 60 * 3, CRGB::Green, CRGB::Red)); }, Icon::Toothbrush),
+  MenuEntry("chilly_modus", "Chilly-Modus", [] { switchTo(new ChilModeCommand()); }, Icon::Sunglasses),
+  MenuEntry("timer_5min", "Timer 5min", [] { switchTo(new TimerCommand(&setIdleCommand, 60 * 5, CRGB::Green, CRGB::Red)); }, Icon::Hourglass, 5),
+  MenuEntry("timer_10min", "Timer 10min", [] { switchTo(new TimerCommand(&setIdleCommand, 60 * 10, CRGB::Green, CRGB::Red)); }, Icon::Hourglass, 10),
+  MenuEntry("timer_15min", "Timer 15min", [] { switchTo(new TimerCommand(&setIdleCommand, 60 * 15, CRGB::Green, CRGB::Red)); }, Icon::Hourglass, 15)
 };
 Renderer renderer(new U8G2_SSD1306_128X64_NONAME_F_HW_I2C(U8G2_R0, U8X8_PIN_NONE), entries);
 
@@ -169,6 +169,7 @@ bool updateUpdateScreen() {
 void updateDisplay() {
   static unsigned long lastFrame = 0;
   static unsigned int frame = 0;
+  static int shownEntry = -1;
 
   if (updateUpdateScreen())
     return;
@@ -184,22 +185,26 @@ void updateDisplay() {
   if (menuOpen && millis() - menuUsedAt >= MENU_MS)
     menuOpen = false;
 
+  if (!menuOpen)
+    renderer.showEntry(activeEntry);
+
   int total = currentCommand->TotalSeconds();
-  if (total == 0 || menuOpen) {
-    if (timerShown) {
-      timerShown = false;
-      renderer.render();
-    }
-    return;
-  }
+  bool showTimer = total > 0 && !menuOpen;
+  bool changed = showTimer != timerShown || (!showTimer && renderer.getSelected() != shownEntry);
 
   // Sending a frame takes ~25ms, so do not disturb the fading of the LEDs
-  if (timerShown && (isFading || millis() - lastFrame < FRAME_MS))
+  if (!changed && (isFading || millis() - lastFrame < FRAME_MS))
     return;
 
-  timerShown = true;
+  timerShown = showTimer;
+  shownEntry = renderer.getSelected();
   lastFrame = millis();
-  renderer.renderTimer(activeEntry, currentCommand->RemainingSeconds(), total, frame++);
+  frame++;
+
+  if (showTimer)
+    renderer.renderTimer(activeEntry, currentCommand->RemainingSeconds(), total, frame);
+  else
+    renderer.render(activeEntry, frame);
 }
 
 void setBrightness(uint8_t value) {
@@ -299,6 +304,7 @@ void handleAction(const Action &action) {
 
   switch (action.type) {
     case ActionType::NextEntry:
+      menuOpen = true;
       renderer.nextEntry();
       break;
     case ActionType::SelectEntry:
