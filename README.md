@@ -13,6 +13,8 @@ ESP32 firmware for an illuminated bathroom mirror with 120 LEDs, a small OLED me
 - Home Assistant integration via MQTT discovery
 - Timer view on the display with animation, remaining time and progress bar
 - Smooth fading, adjustable brightness and light color
+- Firmware updates over WiFi, with automatic return to the previous version if the new one does not connect
+- LED strip is completely disconnected from power while the mirror is off
 - Auto-off after inactivity, with a dimming warning
 - Brightness, light color and auto-off time survive a power outage
 
@@ -22,6 +24,7 @@ ESP32 firmware for an illuminated bathroom mirror with 120 LEDs, a small OLED me
 - WS2815 LED strip, 12 V, 120 LEDs
 - SSD1306 OLED display, 128x64, I2C
 - 2 momentary push buttons (red and black)
+- 5 V relay module (1 channel, high level trigger), switches the 12 V supply of the LED strip
 - 12 V power supply
 - Case: FreeCAD model in [`Case/`](Case/)
 
@@ -32,12 +35,15 @@ ESP32 firmware for an illuminated bathroom mirror with 120 LEDs, a small OLED me
 | ESP32 pin | Connected to |
 |---|---|
 | GPIO 23 | LED strip data input (DI) |
+| GPIO 32 | Relay module IN |
 | GPIO 21 | Display SDA |
 | GPIO 22 | Display SCL |
 | GPIO 4 | Red button, other side to GND |
 | GPIO 15 | Black button, other side to GND |
 | 3V3 | Display VCC |
-| GND | Power supply, LED strip, display and buttons |
+| GND | Power supply, LED strip, relay module, display and buttons |
+
+The relay switches the 12 V line of the LED strip: `COM` to the power supply, `NO` to the strip. Set its jumper to high level trigger and power it with 5 V. The step-down must be connected before the relay, so the ESP32 stays on.
 
 The buttons use the internal pull-ups, so no external resistors are needed.
 
@@ -57,7 +63,7 @@ The buttons use the internal pull-ups, so no external resistors are needed.
    git clone https://github.com/CerealGuy93/bath-mirror-leds.git
    cd bath-mirror-leds
    ```
-2. Create your configuration and fill in your WiFi and MQTT credentials (the file is ignored by git):
+2. Create your configuration and fill in your WiFi and MQTT credentials and an OTA password (the file is ignored by git):
    ```sh
    cp src/config.h.example src/config.h
    ```
@@ -65,7 +71,11 @@ The buttons use the internal pull-ups, so no external resistors are needed.
    ```sh
    pio run -t upload
    ```
-4. Optionally, watch the serial output:
+4. Later updates can be installed over WiFi:
+   ```sh
+   pio run -e ota -t upload
+   ```
+5. Optionally, watch the serial output:
    ```sh
    pio device monitor
    ```

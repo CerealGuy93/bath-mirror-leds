@@ -11,4 +11,7 @@
 #define MQTT_USER "my-mqtt-user"
 #define MQTT_PASSWORD "my-mqtt-password"
 
+// Protects firmware updates over WiFi
+#define OTA_PASSWORD "my-ota-password"
+
 #endif

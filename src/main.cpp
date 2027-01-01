@@ -11,6 +11,7 @@
 #include <TimerCommand.h>
 #include <ChilModeCommand.h>
 #include <Actions.h>
+#include <OtaUpdate.h>
 #include <HomeAssistant.h>
 
 const uint8_t brightnessLevels[] = { 32, 64, 128, 196, 255 };
@@ -22,6 +23,7 @@ const unsigned long WARNING_MS = 30 * 1000UL; // dimmed before switching off aut
 const unsigned long FADE_MS = 800;            // from dark to full brightness
 const unsigned long MENU_MS = 5000;           // menu stays open during a timer
 const unsigned long FRAME_MS = 125;           // display animation
+const unsigned long RELAY_SETTLE_MS = 150;    // until the LED strip is powered and accepts data
 const unsigned long SAVE_DELAY_MS = 5000;     // spares the flash while a slider is moved
 
 unsigned long lastActivity = 0;
@@ -30,9 +32,17 @@ int activeEntry = 0;
 float fadeLevel = 0; // brightness that is currently shown
 bool isFading = false;
 
+bool relayOn = false;
+unsigned long relaySwitchedAt = 0;
+
 bool timerShown = false; // the display shows the timer instead of the menu
 bool menuOpen = false;   // the menu was opened by a button during a timer
 unsigned long menuUsedAt = 0;
+
+enum class UpdateState { None, Running, Failed };
+UpdateState updateState = UpdateState::None;
+unsigned long updateFailedAt = 0;
+const unsigned long UPDATE_FAILED_MS = 5000; // how long the error is shown
 
 Preferences preferences;
 bool settingsChanged = false;
@@ -63,7 +73,8 @@ std::vector<MenuEntry> entries {
 Renderer renderer(new U8G2_SSD1306_128X64_NONAME_F_HW_I2C(U8G2_R0, U8X8_PIN_NONE), entries);
 
 ActionQueue actions;
-HomeAssistant homeAssistant(actions, entries);
+OtaUpdate ota(actions);
+HomeAssistant homeAssistant(actions, entries, ota);
 
 void markSettingsChanged() {
   settingsChanged = true;
@@ -80,6 +91,20 @@ void saveSettings() {
   preferences.putUInt("color", lightColor);
 }
 
+void setRelay(bool on) {
+  if (on == relayOn)
+    return;
+
+  relayOn = on;
+  relaySwitchedAt = millis();
+  digitalWrite(RELAY_PIN, on ? HIGH : LOW);
+}
+
+// No data may be sent to the strip while it has no power
+bool ledsReady() {
+  return relayOn && millis() - relaySwitchedAt >= RELAY_SETTLE_MS;
+}
+
 bool isWarning() {
   return isOn && millis() - lastActivity >= autoOffMinutes * 60000UL - WARNING_MS;
 }
@@ -89,6 +114,9 @@ void updateFade() {
   static unsigned long lastUpdate = 0;
   auto step = 255.0f * (millis() - lastUpdate) / FADE_MS;
   lastUpdate = millis();
+
+  if (isOn && !ledsReady())
+    return;
 
   float target = 0;
   if (isOn)
@@ -107,11 +135,34 @@ void updateFade() {
     FastLED.show();
   }
 
-  if (!isOn && level == 0 && currentCommand) {
+  if (!isOn && level == 0 && relayOn) {
     currentCommand.reset();
     FastLED.clear();
     FastLED.show();
+    setRelay(false);
   }
+}
+
+// Returns true while the display belongs to the firmware update
+bool updateUpdateScreen() {
+  static int shownPercent = -1;
+
+  if (updateState == UpdateState::Running) {
+    int percent = ota.getProgress();
+    if (percent != shownPercent) {
+      shownPercent = percent;
+      renderer.renderUpdate(percent);
+    }
+    return true;
+  }
+
+  shownPercent = -1;
+  if (updateState == UpdateState::Failed && millis() - updateFailedAt >= UPDATE_FAILED_MS) {
+    updateState = UpdateState::None;
+    renderer.setPower(false);
+  }
+
+  return updateState == UpdateState::Failed;
 }
 
 // Shows the timer while one is running, otherwise the menu
@@ -119,10 +170,16 @@ void updateDisplay() {
   static unsigned long lastFrame = 0;
   static unsigned int frame = 0;
 
+  if (updateUpdateScreen())
+    return;
+
   if (!isOn) {
     timerShown = false;
     return;
   }
+
+  if (!currentCommand) // still waiting for the relay
+    return;
 
   if (menuOpen && millis() - menuUsedAt >= MENU_MS)
     menuOpen = false;
@@ -165,7 +222,7 @@ void cycleBrightness() {
 }
 
 void turnOff() {
-  isOn = false; // updateFade() fades out and drops the command
+  isOn = false; // updateFade() fades out, drops the command and switches the relay off
   nextCommand.reset();
   renderer.setPower(false);
 
@@ -174,6 +231,8 @@ void turnOff() {
 
 void turnOn(int entryIndex = 0) {
   isOn = true;
+  updateState = UpdateState::None;
+  setRelay(true);
   menuOpen = false;
   activeEntry = entryIndex;
 
@@ -211,6 +270,10 @@ bool isButtonAction(ActionType type) {
 }
 
 void handleAction(const Action &action) {
+  // The mirror restarts after an update, so nothing else may happen until then
+  if (updateState == UpdateState::Running && action.type != ActionType::UpdateFailed)
+    return;
+
   bool wasWarning = isWarning();
   lastActivity = millis();
 
@@ -272,6 +335,18 @@ void handleAction(const Action &action) {
       if (isOn && activeEntry == 0)
         setIdleCommand();
       break;
+    case ActionType::UpdateStarted:
+      turnOff();
+      updateState = UpdateState::Running;
+      renderer.setPower(true);
+      break;
+    case ActionType::UpdateFailed:
+      if (updateState != UpdateState::Running) // e.g. wrong password
+        break;
+      updateState = UpdateState::Failed;
+      updateFailedAt = millis();
+      renderer.renderUpdate(-1);
+      break;
     case ActionType::RunEntry:
       turnOn(action.value);
       break;
@@ -288,6 +363,9 @@ void reportState() {
 }
 
 void setup() {
+  digitalWrite(RELAY_PIN, LOW);
+  pinMode(RELAY_PIN, OUTPUT);
+
   Serial.begin(9600);
 
   actions.setup();
@@ -325,7 +403,7 @@ void loop() {
   while (actions.pop(action))
     handleAction(action);
 
-  if (isOn) {
+  if (isOn && ledsReady()) {
     if (nextCommand) {
       currentCommand = std::move(nextCommand);
       currentCommand->OnInit();

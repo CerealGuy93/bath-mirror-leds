@@ -8,6 +8,7 @@
 #include <vector>
 #include "Actions.h"
 #include "Renderer.h"
+#include "OtaUpdate.h"
 #include "config.h"
 
 // Exposes every menu entry as a button entity and the mirror itself as a dimmable
@@ -16,9 +17,9 @@
 // interfere with the hardware buttons or a running timer.
 class HomeAssistant {
     public:
-        HomeAssistant(ActionQueue &actions, const std::vector<MenuEntry> &entries)
+        HomeAssistant(ActionQueue &actions, const std::vector<MenuEntry> &entries, OtaUpdate &ota)
             : mqtt(client, device, entries.size() + 4), light("licht", HALight::BrightnessFeature | HALight::RGBFeature),
-              mode("modus"), remaining("restzeit"), autoOff("auto_aus"), actions(actions), entries(entries) {
+              mode("modus"), remaining("restzeit"), autoOff("auto_aus"), actions(actions), entries(entries), ota(ota) {
             instance = this;
         }
 
@@ -60,7 +61,7 @@ class HomeAssistant {
             autoOff.setMode(HANumber::ModeBox);
             autoOff.onCommand(onAutoOffCommand);
 
-            xTaskCreatePinnedToCore(runTask, "homeassistant", 8192, this, 1, NULL, 0);
+            xTaskCreatePinnedToCore(runTask, "homeassistant", 10240, this, 1, NULL, 0);
         }
 
         // Can be called from any task, the network task publishes the values.
@@ -112,6 +113,7 @@ class HomeAssistant {
         int publishedMode = NOT_PUBLISHED;
         ActionQueue &actions;
         const std::vector<MenuEntry> &entries;
+        OtaUpdate &ota;
         std::vector<HAButton*> buttons;
 
         static void onButtonCommand(HAButton *sender) {
@@ -199,6 +201,8 @@ class HomeAssistant {
 
                 if (WiFi.status() == WL_CONNECTED)
                     mqtt.loop();
+
+                ota.loop(WiFi.status() == WL_CONNECTED);
 
                 vTaskDelay(pdMS_TO_TICKS(10));
             }

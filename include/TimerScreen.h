@@ -34,15 +34,36 @@ class TimerScreen {
                 drawCentered(display, 96, 38, "Fertig!");
             }
 
-            display->drawRFrame(0, 53, 128, 11, 3);
-            int width = 124 * progress;
-            if (width > 0)
-                display->drawBox(2, 55, width, 7);
+            drawProgressBar(display, progress);
+            display->sendBuffer();
+        }
+
+        // percent -1 means that the update failed
+        static void drawUpdate(U8G2 *display, int percent) {
+            display->clearBuffer();
+
+            display->setFont(u8g2_font_helvB12_tf);
+            drawCentered(display, 64, 18, "Update");
+
+            display->setFont(u8g2_font_6x10_mf);
+            if (percent < 0) {
+                drawCentered(display, 64, 38, "Fehlgeschlagen");
+            } else {
+                drawCentered(display, 64, 38, "Nicht ausstecken");
+                drawProgressBar(display, percent / 100.0f);
+            }
 
             display->sendBuffer();
         }
 
     private:
+        static void drawProgressBar(U8G2 *display, float progress) {
+            display->drawRFrame(0, 53, 128, 11, 3);
+            int width = 124 * progress;
+            if (width > 0)
+                display->drawBox(2, 55, width, 7);
+        }
+
         static void drawCentered(U8G2 *display, int center, int y, const char *text) {
             display->drawUTF8(center - display->getUTF8Width(text) / 2, y, text);
         }

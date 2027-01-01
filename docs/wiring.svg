@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600" width="1000" height="600" font-family="Helvetica, Arial, sans-serif" role="img" aria-label="Wiring diagram of the bath mirror">
 <rect width="1000" height="600" rx="12" fill="#ffffff"/>
-<polyline points="220,62 380,62" fill="none" stroke="#d92d20" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="220,97 380,97" fill="none" stroke="#212529" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="220,62 380,62" fill="none" stroke="#212529" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="220,97 380,97" fill="none" stroke="#d92d20" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
 <polyline points="90,125 90,200" fill="none" stroke="#d92d20" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
 <polyline points="170,125 170,200" fill="none" stroke="#212529" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
 <polyline points="220,235 380,235" fill="none" stroke="#f08c00" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
@@ -19,8 +19,8 @@
 <rect x="40" y="35" width="180" height="90" rx="10" fill="#fff5f5" stroke="#c92a2a" stroke-width="2"/>
 <text x="105" y="75" font-size="15" fill="#212529" text-anchor="middle" font-weight="600">Power supply</text>
 <text x="105" y="95" font-size="13" fill="#495057" text-anchor="middle" font-weight="400">12 V DC</text>
-<text x="210" y="67" font-size="11" fill="#212529" text-anchor="end" font-weight="400">12V</text>
-<text x="210" y="102" font-size="11" fill="#212529" text-anchor="end" font-weight="400">GND</text>
+<text x="210" y="67" font-size="11" fill="#212529" text-anchor="end" font-weight="400">GND</text>
+<text x="210" y="102" font-size="11" fill="#212529" text-anchor="end" font-weight="400">12V</text>
 <circle cx="220" cy="62" r="5" fill="#ffd43b" stroke="#495057" stroke-width="1.5"/>
 <circle cx="220" cy="97" r="5" fill="#ffd43b" stroke="#495057" stroke-width="1.5"/>
 <circle cx="90" cy="125" r="5" fill="#ffd43b" stroke="#495057" stroke-width="1.5"/>
@@ -38,26 +38,18 @@
 <circle cx="220" cy="275" r="5" fill="#ffd43b" stroke="#495057" stroke-width="1.5"/>
 <rect x="380" y="35" width="580" height="80" rx="10" fill="#f1f3f5" stroke="#495057" stroke-width="2"/>
 <rect x="578" y="62" width="26" height="26" rx="4" fill="#fff" stroke="#868e96"/><circle cx="591" cy="75" r="8" fill="#ffa94d"/>
-
 <rect x="620" y="62" width="26" height="26" rx="4" fill="#fff" stroke="#868e96"/><circle cx="633" cy="75" r="8" fill="#ffa94d"/>
-
 <rect x="662" y="62" width="26" height="26" rx="4" fill="#fff" stroke="#868e96"/><circle cx="675" cy="75" r="8" fill="#ffa94d"/>
-
 <rect x="704" y="62" width="26" height="26" rx="4" fill="#fff" stroke="#868e96"/><circle cx="717" cy="75" r="8" fill="#ffa94d"/>
-
 <rect x="746" y="62" width="26" height="26" rx="4" fill="#fff" stroke="#868e96"/><circle cx="759" cy="75" r="8" fill="#ffa94d"/>
-
 <rect x="788" y="62" width="26" height="26" rx="4" fill="#fff" stroke="#868e96"/><circle cx="801" cy="75" r="8" fill="#ffa94d"/>
-
 <rect x="830" y="62" width="26" height="26" rx="4" fill="#fff" stroke="#868e96"/><circle cx="843" cy="75" r="8" fill="#ffa94d"/>
-
 <rect x="872" y="62" width="26" height="26" rx="4" fill="#fff" stroke="#868e96"/><circle cx="885" cy="75" r="8" fill="#ffa94d"/>
-
 <text x="932" y="80" font-size="16" fill="#212529" text-anchor="middle" font-weight="400">...</text>
 <text x="490" y="70" font-size="15" fill="#212529" text-anchor="middle" font-weight="600">WS2815 LED strip</text>
 <text x="490" y="89" font-size="13" fill="#495057" text-anchor="middle" font-weight="400">120 LEDs, 12 V</text>
-<text x="390" y="55" font-size="11" fill="#212529" text-anchor="start" font-weight="400">12V</text>
-<text x="390" y="108" font-size="11" fill="#212529" text-anchor="start" font-weight="400">GND</text>
+<text x="390" y="55" font-size="11" fill="#212529" text-anchor="start" font-weight="400">GND</text>
+<text x="390" y="108" font-size="11" fill="#212529" text-anchor="start" font-weight="400">12V</text>
 <text x="512" y="108" font-size="11" fill="#212529" text-anchor="start" font-weight="400">DI</text>
 <circle cx="380" cy="62" r="5" fill="#ffd43b" stroke="#495057" stroke-width="1.5"/>
 <circle cx="380" cy="97" r="5" fill="#ffd43b" stroke="#495057" stroke-width="1.5"/>
@@ -106,6 +98,26 @@
 <text x="382" y="495" font-size="15" fill="#212529" text-anchor="end" font-weight="600">Red button</text>
 <circle cx="580" cy="490" r="26" fill="#dee2e6" stroke="#495057" stroke-width="2"/><circle cx="580" cy="490" r="17" fill="#343a40" stroke="#000" stroke-width="2"/>
 <text x="618" y="495" font-size="15" fill="#212529" text-anchor="start" font-weight="600">Black button</text>
+<text x="40" y="556" font-size="12" fill="#495057" text-anchor="start" font-weight="400">* Suggested supply for the ESP32</text>
+<text x="40" y="574" font-size="12" fill="#495057" text-anchor="start" font-weight="400">Pin positions are schematic, not to scale</text>
+<polyline points="300,80 300,62" fill="none" stroke="#212529" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="300" cy="62" r="6" fill="#212529"/>
+<polyline points="280,140 280,235" fill="none" stroke="#f08c00" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="280" cy="235" r="6" fill="#f08c00"/>
+<polyline points="322,140 322,165 425,165 425,190" fill="none" stroke="#9c36b5" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="258" y="80" width="84" height="60" rx="8" fill="#f3f0ff" stroke="#5f3dc4" stroke-width="2"/>
+<text x="300" y="113" font-size="15" fill="#212529" text-anchor="middle" font-weight="600">Relay</text>
+<text x="266" y="93" font-size="9" fill="#212529" text-anchor="start" font-weight="400">COM</text>
+<text x="334" y="93" font-size="9" fill="#212529" text-anchor="end" font-weight="400">NO</text>
+<text x="280" y="133" font-size="10" fill="#212529" text-anchor="middle" font-weight="400">5V</text>
+<text x="322" y="133" font-size="10" fill="#212529" text-anchor="middle" font-weight="400">IN</text>
+<circle cx="258" cy="97" r="5" fill="#ffd43b" stroke="#495057" stroke-width="1.5"/>
+<circle cx="342" cy="97" r="5" fill="#ffd43b" stroke="#495057" stroke-width="1.5"/>
+<circle cx="300" cy="80" r="5" fill="#ffd43b" stroke="#495057" stroke-width="1.5"/>
+<circle cx="280" cy="140" r="5" fill="#ffd43b" stroke="#495057" stroke-width="1.5"/>
+<circle cx="322" cy="140" r="5" fill="#ffd43b" stroke="#495057" stroke-width="1.5"/>
+<text x="425" y="212" font-size="12" fill="#f8f9fa" text-anchor="middle" font-weight="400">GPIO 32</text>
+<circle cx="425" cy="190" r="5" fill="#ffd43b" stroke="#495057" stroke-width="1.5"/>
 <polyline points="760,420 782,420" fill="none" stroke="#d92d20" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
 <text x="790" y="424" font-size="12" fill="#212529" text-anchor="start" font-weight="400">12 V</text>
 <polyline points="760,444 782,444" fill="none" stroke="#f08c00" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
@@ -114,14 +126,14 @@
 <text x="790" y="472" font-size="12" fill="#212529" text-anchor="start" font-weight="400">3.3 V</text>
 <polyline points="760,492 782,492" fill="none" stroke="#212529" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
 <text x="790" y="496" font-size="12" fill="#212529" text-anchor="start" font-weight="400">Ground</text>
-<polyline points="865,420 887,420" fill="none" stroke="#2b8a3e" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="895" y="424" font-size="12" fill="#212529" text-anchor="start" font-weight="400">LED data</text>
+<polyline points="760,516 782,516" fill="none" stroke="#2b8a3e" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="790" y="520" font-size="12" fill="#212529" text-anchor="start" font-weight="400">LED data</text>
+<polyline points="865,420 887,420" fill="none" stroke="#9c36b5" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="895" y="424" font-size="12" fill="#212529" text-anchor="start" font-weight="400">Relay control</text>
 <polyline points="865,444 887,444" fill="none" stroke="#1971c2" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
 <text x="895" y="448" font-size="12" fill="#212529" text-anchor="start" font-weight="400">I2C SDA</text>
 <polyline points="865,468 887,468" fill="none" stroke="#7048e8" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
 <text x="895" y="472" font-size="12" fill="#212529" text-anchor="start" font-weight="400">I2C SCL</text>
 <polyline points="865,492 887,492" fill="none" stroke="#0c8599" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
 <text x="895" y="496" font-size="12" fill="#212529" text-anchor="start" font-weight="400">Button input</text>
-<text x="40" y="556" font-size="12" fill="#495057" text-anchor="start" font-weight="400">* Suggested supply for the ESP32</text>
-<text x="40" y="574" font-size="12" fill="#495057" text-anchor="start" font-weight="400">Pin positions are schematic, not to scale</text>
 </svg>

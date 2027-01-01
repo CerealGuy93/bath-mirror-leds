@@ -18,7 +18,10 @@ enum class ActionType : uint8_t {
     SetBrightness,
     SetAutoOff,
     SetColor,
-    RunEntry
+    RunEntry,
+    // from the firmware update
+    UpdateStarted,
+    UpdateFailed
 };
 
 struct Action {

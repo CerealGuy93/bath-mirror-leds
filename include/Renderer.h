@@ -55,6 +55,10 @@ class Renderer {
         TimerScreen::draw(display, entries[index].text, entries[index].animation, remaining, total, frame);
     }
 
+    void renderUpdate(int percent) {
+        TimerScreen::drawUpdate(display, percent);
+    }
+
     void setPower(bool on) {
         this->display->setPowerSave(on ? 0 : 1);
     }
